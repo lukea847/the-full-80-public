@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Full 80</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon.png"><meta name="theme-color" content="#8ed4ea"><meta name="robots" content="noindex">
+<meta name="description" content="Draft a footy side and take on a mate, live."><meta property="og:title" content="The Full 80"><meta property="og:description" content="You’ve been challenged. Draft a side and play."><meta property="og:type" content="website"><meta property="og:image" content="https://the-full-80-public.luke-angelou84.workers.dev/og.png"><meta property="og:url" content="https://the-full-80-public.luke-angelou84.workers.dev/"><meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;500;600;700&display=swap">
+<style>
+:root{--ink:#1d1a26;--sky:#8ed4ea;--red:#d93a26;--gold:#ffc629;--cream:#fff6e4;--grass:#4aa84a;--dim:#5b5566}
+*{box-sizing:border-box;min-width:0}html{height:100%}
+body{margin:0;min-height:100%;background:var(--sky);color:var(--ink);color-scheme:light;font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.d{font-family:"Lilita One",Rubik,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h2{font-size:32px}h3{font-size:21px}p{margin:0}
+button{font:600 16px/1.2 Rubik,sans-serif;color:var(--ink);background:#fff;border:2.5px solid var(--ink);border-radius:12px;min-height:46px;padding:8px 16px;cursor:pointer}
+button:hover{background:var(--cream)}button:active{transform:translateY(2px)}button:disabled{opacity:.45;cursor:default}
+.go{background:var(--red);color:#fff;font:400 21px/1.1 "Lilita One",Rubik,sans-serif;min-height:54px;padding:10px 24px;box-shadow:0 4px 0 var(--ink)}.go:hover{background:#c02f1d}
+:focus-visible{outline:3px solid #0b5bd3;outline-offset:2px}
+select{font:16px Rubik,sans-serif;border:2.5px solid var(--ink);border-radius:12px;min-height:46px;padding:8px 12px;width:100%;background:#fff;color:var(--ink)}
+.ck{display:flex;gap:12px;align-items:center;min-height:52px;cursor:pointer}.ck input{width:26px;height:26px;min-height:0;flex:none;accent-color:var(--red)}.ck b{display:block}.ck span{font-size:15px;line-height:1.3}
+input{font:16px Rubik,sans-serif;border:2.5px solid var(--ink);border-radius:12px;min-height:46px;padding:8px 14px;width:100%;background:#fff;color:var(--ink)}
+main{max-width:1120px;margin:auto;padding:16px 16px 40px}
+.card{background:var(--cream);border:2.5px solid var(--ink);border-radius:18px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.grow{flex:1}.dim{color:var(--dim)}.sm{font-size:14px}
+.two{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}@media(min-width:760px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+[hidden]{display:none!important}
+#vtm:has(.tclk){position:sticky;top:6px;z-index:5}.tclk{position:relative;height:30px;border:2.5px solid var(--ink);border-radius:9px;background:#fff;overflow:hidden;margin-bottom:8px}.tclk i{position:absolute;inset:0 auto 0 0;background:#8ee06a}.tclk.hot i{background:#ff8a70}.tclk b{position:relative;display:block;text-align:center;line-height:25px}.vw{padding:14px 0;text-align:center}
+.soon{display:inline-block;background:var(--gold);border:2.5px solid var(--ink);border-radius:8px;padding:2px 10px;font-weight:700;margin-bottom:10px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#home{position:relative}#homecv{display:block;width:100%;height:min(54vh,470px)}
+#home .t{position:absolute;inset:14px 16px auto;text-align:center;pointer-events:none}
+#home h1{font-size:clamp(46px,12vw,92px);color:#fff;-webkit-text-stroke:clamp(8px,2vw,14px) var(--ink);paint-order:stroke fill;transform:rotate(-2deg)}
+.kits{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}.kits button{padding:4px;display:grid;place-items:center}
+#clist{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:start}.cg{border:2.5px solid var(--ink);border-radius:16px;overflow:hidden;background:var(--cream)}.ch{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;color:#fff;background:#4f6470}.Uncommon .ch{background:#1c7430}.Rare .ch{background:#1c57b8}.Epic .ch{background:#7a2ea0}.Legendary .ch{background:var(--gold);color:var(--ink)}
+.cg button{display:flex;width:100%;text-align:left;border:0;border-top:1.5px solid #dccfb4;border-radius:0;background:none;gap:10px;align-items:center;padding:8px 14px}.cg button:hover{background:#fff}.cg small{display:block;font-weight:400;font-size:14px;line-height:1.3}.cg button i{font:400 20px/1 "Lilita One",Rubik,sans-serif}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button{flex:1 1 90px;padding:8px 6px}#pats button,#ver button{flex-basis:40%}
+[aria-pressed=true]{background:var(--gold)!important}
+</style>
+<section id="home" hidden>
+  <canvas id="homecv" role="img" aria-label="Cartoon rugby league match in progress"></canvas>
+  <div class="t"><h1>The Full 80</h1></div>
+  <main><p style="font-size:19px;font-weight:500;max-width:60ch;margin-bottom:16px">Draft 13 starters and a six-man bench from any club and era, then take on every club’s all-time greats or its current side, and call every play yourself. A full 27-round season with byes, Showdown and finals. Win the lot to finish 27–0.</p>
+    <div id="cont" class="card row" style="margin-bottom:16px" hidden></div>
+    <div class="card row" style="margin-bottom:16px;background:var(--gold)"><div class="grow"><h3>Play a mate</h3><p class="sm">Live, one-off match. Draft at the same time, then go head to head.</p></div><button class="go" id="vsgo">Play</button></div>
+    <div class="two">
+      <div class="card"><h3 style="margin-bottom:10px">Your team</h3><div class="seg" id="tmode"></div><p class="sm" id="thint" style="margin:8px 0 0"></p>
+        <div id="clubw" style="margin-top:14px"><label for="club" style="font-weight:600">Club</label><select id="club" style="margin:4px 0 10px"></select><div class="seg" id="ver"></div><p class="sm" id="vern" style="margin-top:6px"></p><div id="clubp" style="margin-top:12px"></div></div>
+        <div id="own" style="margin-top:16px"><label for="tname" style="font-weight:600">Team name</label><input id="tname" maxlength="18" autocomplete="off" placeholder="The Allstars" style="margin-top:4px"></div>
+</div>
+      <div class="card"><h3 style="margin-bottom:8px">Representative Showdown</h3><label class="ck"><input type="checkbox" id="oNTH"><span><b>Coach the North</b>Pick the Flames and play all three games</span></label><label class="ck"><input type="checkbox" id="oSTH"><span><b>Coach the South</b>Pick the Anchors and play all three games</span></label><p class="sm" style="margin-top:4px">Leave both empty to skip Showdown.</p>
+        <div id="ownk"><h3 style="margin:18px 0 10px">Colours</h3><div class="kits" id="kits"></div></div><div id="patw"><h3 style="margin:18px 0 10px">Jersey style</h3><div class="seg" id="pats"></div></div>
+        <h3 style="margin:18px 0 10px">Opposition</h3><div class="seg" id="opps"></div><p class="sm" id="oppt" style="margin-top:6px"></p>
+        <h3 style="margin:18px 0 10px">Difficulty</h3><div class="seg" id="modes"></div></div>
+    </div>
+    <div style="text-align:center;margin-top:20px"><button class="go" id="start"></button><p class="sm" id="warn" style="margin-top:10px">This replaces the team and season you have going.</p></div>
+    <section style="margin-top:34px"><h2>Try celebrations</h2><p id="cseen" style="margin:6px 0 14px"></p><div id="clist"></div></section>
+    <section class="card" style="margin-top:34px"><p class="soon">Coming soon</p><h2>Dream Squad Online</h2><p style="margin:8px 0 0">Collect players, build your own squad over time and climb a live ladder against coaches everywhere. We’re working on it.</p></section>
+    <p class="sm" id="legal" style="margin-top:20px">This is an independently developed, unofficial rugby league game. It is not affiliated with, endorsed by, or associated with the National Rugby League or any NRL club. All references to real-world sporting organisations are for entertainment purposes only.</p>
+    <p class="sm" style="margin-top:8px">All players are invented. Any resemblance to a real person is accidental.</p>
+  </main>
+</section>
+
+<style>
+.field{background:repeating-linear-gradient(0deg,#4eae4c 0 34px,#58b853 34px 68px);border:2.5px solid var(--ink);border-radius:18px;padding:10px 4px}
+.line{display:flex;align-items:flex-start;justify-content:center;gap:2px}.slot{width:25%;max-width:112px;text-align:center;background:none;border:0;padding:2px;min-height:44px;color:#fff;border-radius:10px;font-weight:600;font-size:13px;line-height:1.15}
+.slot:hover{background:rgba(0,0,0,.12)}.slot svg{display:block;margin:auto;width:42px;height:38px}.slot span{display:block;color:#fff;background:var(--ink);border-radius:6px;padding:2px 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot.e svg{opacity:.45}.slot.hot{background:var(--gold)!important;color:var(--ink)}.slot b{font-weight:600}.oop{background:var(--red);color:#fff;border-radius:5px;padding:0 4px}.en{display:block;height:7px;border-radius:4px;background:var(--ink);margin:3px 8px 0;padding:1.5px}.en u{display:block;height:100%;border-radius:3px}
+.bn{background:rgba(29,26,38,.28);border-radius:12px;margin:8px 4px 0;padding:6px 0}.bn>b{display:block;color:#fff;font-size:14px;text-align:center}@media(max-width:759px){#draft .two>.card{order:-1}}
+.reels{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.reels div{background:var(--ink);color:var(--gold);border-radius:12px;padding:14px 6px;text-align:center;font:400 clamp(21px,5.6vw,30px)/1.1 "Lilita One",Rubik,sans-serif}
+.pl{display:grid;gap:7px;max-height:none}.p{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:7px 8px 7px 12px;min-height:52px}
+.p b{font-size:16px;display:block;line-height:1.2}.p.off{opacity:.42}.rt{font:400 22px/1 "Lilita One",Rubik,sans-serif;width:32px;text-align:center}.p button{min-height:44px;padding:6px 10px;font-size:14px;background:var(--gold)}.p .bb{background:#fff}.p.m{flex-wrap:wrap}.p.m .grow{flex:1 1 calc(100% - 50px)}
+</style>
+<main id="draft" hidden>
+  <div class="row" style="margin-bottom:12px"><h2 class="grow" id="dhead"></h2><button id="quit1">Home</button></div>
+  <div class="two"><div class="field" id="dfield"></div>
+    <div class="card"><div class="reels" aria-live="polite"><div id="r1"></div><div id="r2"></div></div><div class="row" id="dbtn"></div><div class="pl" id="plist" style="margin-top:12px"></div></div></div>
+</main>
+
+<style>
+.bar{display:grid;grid-template-columns:86px 1fr 34px;gap:8px;align-items:center;font-size:15px;margin-top:6px}.bar i{display:block;height:14px;border-radius:7px;background:#fff;border:2px solid var(--ink);overflow:hidden}.bar i::before{content:"";display:block;height:100%;width:var(--w);background:var(--c)}
+.tac{margin-top:14px}.tac h3{font-size:18px;margin-bottom:6px}.tac p{font-size:14px;color:var(--dim);margin-top:5px}
+.pips{display:flex;flex-wrap:wrap;gap:4px}.pips i{width:20px;height:20px;border-radius:5px;border:2px solid var(--ink);background:#fff;font:600 13px/16px Rubik,sans-serif;text-align:center}.pips .W{background:#2f8f3e;color:#fff}.pips .L{background:var(--red);color:#fff}.pips .D{background:var(--gold)}.lt{font-size:14px}.lt td,.lt th{padding:5px 2px}.dr td{text-align:left}.dr td:last-child{text-align:right}.og td{background:var(--ink);color:#fff;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:right;padding:5px 4px;border-bottom:1.5px solid #dccfb4}td:nth-child(2),th:nth-child(2){text-align:left}tr.me td{background:var(--gold);font-weight:600}tr.cut td{border-bottom:3px solid var(--ink)}
+</style>
+<main id="vs" hidden>
+  <div class="row" style="margin-bottom:12px"><h2 class="grow" id="vsh" style="overflow-wrap:anywhere"></h2><button id="vsq">Home</button></div><div id="vsb"></div>
+</main>
+
+<main id="hub" hidden>
+  <div class="row" style="margin-bottom:12px"><h2 class="grow" id="hhead"></h2><button id="quit2">Home</button></div>
+  <p id="hrep" class="sm" style="margin:-6px 0 8px"></p><div class="pips" id="pips" style="margin-bottom:14px"></div>
+  <div class="two">
+    <div style="display:grid;gap:16px;align-content:start"><div class="card" id="scout"></div><div id="hbrk" hidden></div><div class="card" id="tactics"></div></div>
+    <div style="display:grid;gap:16px;align-content:start"><div class="card"><h2 id="hhint" style="margin-bottom:8px;font-size:26px"></h2><div id="hsheet"></div><div class="seg" id="subs" style="margin-top:10px"></div></div><div class="card" id="ladder"></div></div>
+  </div>
+</main>
+
+<main id="owrap" hidden>
+  <div class="row" style="margin-bottom:12px"><h2 class="grow" id="owhead"></h2></div><div id="owbody"></div>
+</main>
+
+<main id="showdown" hidden>
+  <div class="row" style="margin-bottom:12px"><h2 class="grow" id="ohead"></h2><button id="quit3">Home</button></div>
+  <div class="two"><div style="display:grid;gap:16px;align-content:start"><div class="card" id="oinfo"></div><div class="card"><h2 style="margin-bottom:8px;font-size:26px">Your team</h2><div id="osheet"></div></div></div>
+    <div style="display:grid;gap:16px;align-content:start"><div class="card"><h3 id="opt" style="margin-bottom:8px"></h3><div class="seg" id="ofil" style="margin-bottom:8px"></div><div class="pl" id="olist"></div></div><div class="card"><h2>Tactics</h2><div id="otac"></div></div></div></div>
+</main>
+
+<style>
+#ofil button{flex:1 1 60px;font-size:14px;min-height:44px}#olist{max-height:440px;overflow-y:auto;padding-right:4px}
+.paper{background:#fffdf6;border:2.5px solid var(--ink);padding:18px 18px 14px;max-width:760px;margin:auto}.mast{font:400 clamp(30px,8vw,46px)/1 "Lilita One",Rubik,sans-serif;text-align:center;border-bottom:5px double var(--ink);padding-bottom:10px}
+.paper article{padding:16px 0;border-bottom:1.5px solid var(--ink)}.paper h3{font-size:24px;margin-bottom:5px;text-wrap:balance}.paper .lead h3{font-size:clamp(32px,9vw,48px)}.paper .dim{margin-top:10px}
+.fx{padding:12px 14px}.fx.mine{background:var(--gold)}.fs{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;font-weight:600;font-size:17px}.fs b{font:400 26px/1.15 "Lilita One",Rubik,sans-serif}.fs svg{display:block}.fx p{margin-top:5px}
+</style>
+<main id="round" hidden>
+  <div class="row" style="margin-bottom:12px"><h2 class="grow" id="rhead"></h2></div><div class="seg" id="rtab" style="margin-bottom:14px"></div><div id="rbody"></div><button class="go" id="rnext" style="width:100%;margin-top:16px"></button>
+</main>
+
+<style>
+#match{max-width:1120px;margin:auto}
+.ostrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 14px}.ostrip>div{border:2px solid var(--ink);border-radius:9px;background:#fff;padding:7px 7px 8px}.ostrip .now{background:var(--gold)}.ostrip b,.ostrip>div>span{display:block}.ostrip p{display:flex;justify-content:space-between;align-items:center;margin-top:5px}.ostrip strong{font:400 21px/1.1 "Lilita One",Rubik,sans-serif}.ostrip .lost{opacity:.62}.opres{text-align:center}.ops{background:var(--ink);color:#fff;border-radius:10px;padding:12px}.ops small,.ops b,.ops span{display:block}.ops b{font:400 28px/1.2 "Lilita One",Rubik,sans-serif;color:var(--gold)}.rmb{margin-top:8px;padding:8px 10px;background:#ffe9a8;font-size:15px}.tv{position:relative}.bug{position:absolute;left:10px;top:10px;display:flex;height:40px;z-index:2;color:#fff;background:#24262e;font:700 20px/40px Rubik,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 2px 5px rgba(0,0,0,.4)}.bug>div{display:flex;white-space:nowrap}.bug .ab{padding:0 9px}.bug .em{width:38px;display:grid;place-items:center;border-bottom:4px solid}.bug .em svg{width:27px;height:25px}#tsc{padding:0 12px;border-style:solid;border-width:0 4px;background:#30333d;font-size:22px}
+.bug .tm{flex-direction:column;background:#14151a;padding:4px 9px 0;text-align:center;min-width:62px}.bug .tm small{font:600 13px/13px Rubik,sans-serif}.bug .tm b{font:700 19px/19px Rubik,sans-serif}.bug .tm.hot{background:#d93a26}#tkc{background:#c6f135;color:#14131a;min-width:52px;padding:0 6px;justify-content:center;align-items:center}#tkc.five{flex-direction:column;font-size:16px;line-height:17px}#tkc small{font:700 13px/13px Rubik,sans-serif}
+@media(max-width:600px){.bug{height:36px;font-size:17px;line-height:36px;left:6px;top:6px}.bug .ab{padding:0 6px}#tsc{padding:0 7px;font-size:18px;border-width:0 3px}.bug .em{width:29px}.bug .em svg{width:22px;height:20px}.bug .tm{min-width:52px;padding:4px 5px 0}.bug .tm b{font-size:17px;line-height:17px}#tkc{min-width:44px;padding:0 4px}}
+.slot em{display:block;font-style:normal;font-weight:500}.bn .slot{width:33%;max-width:150px}.roles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.roles label{font-weight:600;font-size:14px}.roles select{margin-top:3px;padding:6px 8px;text-overflow:ellipsis}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{padding:6px 10px;min-height:44px;font-size:15px}.chips i{font-style:normal;font-weight:400}.tchip{display:inline-block;padding:2px 8px;border:2px solid;border-radius:5px;font-weight:700;line-height:1.35;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.med{background:#fff;border:2.5px solid var(--red);border-radius:12px;padding:10px 12px;margin-bottom:14px;text-align:left}.med>b{color:var(--red)}.med p{margin-top:4px;font-size:15px}.brk{max-width:760px;margin:auto}.brk svg{display:block;width:100%;height:auto;font-family:Rubik,sans-serif;font-weight:700}
+#cv{display:block;width:100%;height:clamp(290px,47vh,540px)}
+#say{background:var(--cream);border-block:2.5px solid var(--ink);padding:7px 16px;min-height:102px;line-height:1.3;font-weight:500;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}#say small{display:block;font-weight:400;font-size:14px;line-height:1.35;color:#6a5f55;margin-top:3px}
+#subn:not(:empty){background:var(--ink);color:#fff;font-size:14px;padding:5px 16px}details{margin-top:10px;font-size:15px}summary{cursor:pointer;font-weight:600;min-height:32px}
+#call{background:var(--gold);border-bottom:2.5px solid var(--ink);padding:12px 16px}#call.tall{min-height:372px}#call .o{display:grid;gap:7px;margin:8px 0;grid-template-columns:1fr 1fr}
+#call .o button{text-align:left;padding:7px 9px;display:flex;flex-direction:column;justify-content:flex-start;position:relative}#call .o b{line-height:1.15}#call small{display:block;font-weight:400;font-size:13px;line-height:1.25;margin-top:1px}#call .kk{background:#e4f3f8}
+#call .rw{display:flex;gap:4px;margin-top:5px;width:100%}#call .rw>span{flex:1 1 auto;font-weight:500;font-size:13px;line-height:1.1}#call .rw i{display:block;font:400 20px/1.05 "Lilita One",Rubik,sans-serif}#call .top{color:#1c7430}#call .tg{align-self:flex-start;background:var(--ink);color:#fff;border-radius:6px;padding:1px 6px;margin-top:5px}
+#call .on{background:var(--ink)!important;color:#fff;opacity:1!important}#call .on .top{color:#8ee08a}#call .ft{flex-wrap:nowrap}#call .ft button{font-size:14px;min-height:44px;flex:none}
+@media(min-width:800px){#call .o{grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-template-columns:repeat(3,minmax(0,1fr))}#call.tall{min-height:270px}#cv{height:clamp(320px,47vh,540px)!important}}
+@media(max-width:799px){#cv{height:clamp(270px,40vh,440px)!important}}
+#live{padding:12px 16px 30px}#live .seg button{font-size:15px}#spd{gap:7px}#spd button{padding:8px 10px;font-size:15px}
+.st{display:grid;grid-template-columns:58px 1fr 58px;gap:4px 10px;text-align:center;font-size:15px}.st b{font-size:17px}.pb{display:flex;height:12px;border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin:2px 0 4px}.pb u{display:block;height:100%}
+figure{margin:0 0 14px}figure img{display:block;width:100%;border:2.5px solid var(--ink);border-radius:10px}figcaption{font-size:14px;margin-top:5px}.paper figure img{border-radius:0}
+</style>
+<section id="match" hidden>
+  <div class="tv"><div class="bug"><div id="ta"></div><div id="tsc"></div><div id="tb"></div><div class="tm"><small id="per"></small><b id="clk"></b></div><div id="tkc" hidden></div></div>
+  <canvas id="cv" role="img" aria-label="Cartoon match"></canvas></div>
+  <div id="say" aria-live="polite"></div>
+  <div id="subn"></div><div id="call" hidden></div>
+  <div id="live"><div class="row" id="spd" style="margin-bottom:12px"></div><div id="ctlw" style="margin-bottom:12px"><h3 style="font-size:18px;margin-bottom:6px">You call</h3><div class="seg" id="ctl"></div><h3 style="font-size:18px;margin:12px 0 6px">Camera</h3><div class="seg" id="camseg"></div></div><div id="rep" hidden></div><div id="ltac" class="two"></div><div id="mg" hidden></div><div id="ht" hidden></div><div id="ft" hidden></div></div>
+</section>
+
+<main id="end" hidden><div class="card" style="text-align:center"><p id="egr" style="font-weight:600"></p><div class="d" id="erec" style="font-size:clamp(80px,24vw,170px)"></div><p id="etx" style="font-size:18px;max-width:52ch;margin:4px auto 16px"></p>
+  <div class="row" style="justify-content:center"><button class="go" id="again">Next season, same team</button><button id="redraft"></button><button id="copy">Copy result</button></div><p class="sm" id="esub" style="margin-top:10px"></p></div>
+  <figure id="ephoto" style="margin:16px 0 0"></figure><div id="ebrk" style="margin-top:16px"></div><div class="two" style="margin-top:16px"><div class="field" id="efield"></div><div class="card" id="estat"></div></div></main>
+
+<script src="data.js"></script><script src="words.js"></script><script src="celebs.js"></script><script src="engine.js"></script><script src="stage.js"></script><script src="season.js"></script><script src="news.js"></script><script src="net.js"></script><script src="app.js"></script>
+</body>
+</html>
