@@ -84,7 +84,7 @@ const CELV = .78, celDur = k => CEL[k].d / CELV + .9; // celebrations run slower
 class Stage {
   constructor(cv, still) { this.cv = cv; this.c = cv.getContext('2d'); this.speed = 1; this.cam = 50; this.t = 0; this.fx = []; this.conf = []; this.still = still; this.resize(); if (still) { this.dead = true; return; } this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(cv); this.last = 0; this.loop = this.loop.bind(this); this.raf = requestAnimationFrame(this.loop); }
   stop() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.dead = true; }
-  resize() { const q = this.still, d = q ? 1 : Math.min(devicePixelRatio || 1, 2), w = q ? q.w : this.cv.clientWidth, h = q ? q.h : this.cv.clientHeight; if (!w || !h) return; this.cv.width = w * d; this.cv.height = h * d; this.W = w; this.H = h; this.d = d; this.view = clamp(w / 11, 38, 62); this.u = w / this.view; this.top = h * .37; this.ky = (h * .57) / 60; this.gh = clamp(h * .148, 40, 72); if (this.P) this.draw(); }
+  resize() { const q = this.still, d = q ? 1 : Math.min(devicePixelRatio || 1, 2), w = q ? q.w : this.cv.clientWidth, h = q ? q.h : this.cv.clientHeight; if (!w || !h || (this.W === w && this.H === h && this.d === d)) return; this.cv.width = w * d; this.cv.height = h * d; this.W = w; this.H = h; this.d = d; this.view = clamp(w / 11, 38, 62); this.u = w / this.view; this.top = h * .37; this.ky = (h * .57) / 60; this.gh = clamp(h * .148, 40, 72); if (this.P) this.draw(); }
   set(teams) {
     this.T = teams; this.P = [0, 1].map(s => SLOTS.map((_, i) => ({ s, i, x: 50 + (s ? 1 : -1) * (10 + i % 4), y: s ? DEFY[i] ?? 30 : ATT[i][1], z: 0, ph: i * 1.7, face: s ? -1 : 1, v: 0 }))); this.b = { x: 50, y: 30, z: 0, h: null }; this.ev = null; this.cheer = null; this.ref = { x: 52, y: 40, ph: 0 }; this.tj = [{ x: 50, y: -.9 }, { x: 50, y: 60.8 }]; this.fans = null; this.fl = 0; this.refk = { a: '#f49ac1', b: '#1d1a26', s: '#1d1a26', pat: 'plain' };
   }
@@ -244,7 +244,7 @@ class Stage {
   }
   // Ask the app for a photo once, at the best moment
   snap(kind) { if (!this.snapped) { this.snapped = true; this.wantSnap = kind; } }
-  photo(w = 640) { const o = document.createElement('canvas'), q = w / this.cv.width; o.width = w; o.height = Math.round(this.cv.height * q); o.getContext('2d').drawImage(this.cv, 0, 0, o.width, o.height); try { return o.toDataURL('image/jpeg', .8); } catch { return null; } }
+  photo(w = 640) { const o = document.createElement('canvas'), q = w / this.cv.width; o.width = w; o.height = Math.round(this.cv.height * q); o.getContext('2d').drawImage(this.cv, 0, 0, o.width, o.height); try { const u = o.toDataURL('image/jpeg', .8); o.width = o.height = 0; return u; } catch { return null; } }
   // Play a celebration on its own, for the home screen list and for newspaper photos
   preview(kind, i, side = 0) { const d = side ? -1 : 1; this.play({ type: 'gp', side, fl: 0, x0: 96, y0: 26 }, () => { }); const S = this.P[side][i]; S.x = this.X(102); S.y = 26; this.end = [S.x, 26]; const ev = { cel: kind, y1: 26 }; this.dur = celDur(kind); this.fx = []; this.script = t => this.celebrate(ev, t, S, d); }
   celebrate(ev, k, S, d) {
