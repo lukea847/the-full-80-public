@@ -174,7 +174,7 @@ class Match {
   restart(kind, how) {
     const s = this.poss, K = 1 - s, base = { kickoff: 50, dropout: 0, drop20: 20 }[kind], q = this.shortOdds(K), good = clamp(.5 + (this.T[K].xiii[kickerOf(this.T[K].xiii)].r - 87) * .012, .25, .75), m = this.score[K] - this.score[s], late = this.clock > 68;
     if (!how && this.hum(K))
-      return this.ask({ kickoff: 'Your kick-off', dropout: 'Goal-line drop-out', drop20: '20-metre drop-out' }[kind], `${this.clockText()}, you ${this.scoreLine()}`, [{ k: 'long', t: 'Kick it long', who: kind === 'dropout' ? 'Clear the danger' : 'Pin them back', rows: [[{ kickoff: 'Held inside 25', dropout: 'Out past 40', drop20: 'Held in own half' }[kind], good]] }, { k: 'short', t: kind === 'kickoff' ? 'Short kick-off' : 'Short drop-out', who: 'Just over 10 m, and contest it', rows: [['Win it', q.win], ['Lose it', q.lose], ['Penalty', q.pen]] }], a => this.restart(kind, a), '', undefined, K);
+      return this.ask({ kickoff: 'Your kick-off', dropout: 'Goal-line drop-out', drop20: '20-metre drop-out' }[kind], `${this.clockText()}, you ${this.scoreLine()}`, [{ k: 'long', t: 'Kick it long', who: kind === 'dropout' ? 'Clear the danger' : 'Pin them back', rows: [[{ kickoff: 'Held inside 25', dropout: 'Out past 40', drop20: 'Held in own half' }[kind], good]] }, { k: 'short', t: kind === 'kickoff' ? 'Short kick-off' : 'Short drop-out', who: 'Just over 10 m, and contest it', rows: [['Win it', q.win], ['Lose it', q.lose], ['Out or short', q.pen]] }], a => this.restart(kind, a), '', undefined, K);
     how ??= R() < (kind === 'dropout' ? (m < 0 && late ? .5 : .12) : m < 0 && this.clock > 73 ? .6 : .02) ? 'short' : 'long';
     this.state = 'live'; const y = rnd(14, 46), hf = pick([5, 6]), pr = pick([7, 9]); const ev = o => ({ type: 'kickoff', kind, side: s, k0: 100 - base, y1: y, how, ...o }); const nk = this.nm(K, kickerOf(this.T[K].xiii));
     if (how === 'long') {
@@ -184,7 +184,9 @@ class Match {
     }
     let r = R(); const land = 100 - base - rnd(10.5, 14); this.tick(.3);
     if ((r -= q.win) < 0) { const w = pick([1, 2, 3, 4, 10, 11]); this.newSet(K, 100 - land, y); this.starts(w); this.tk = 1; return ev({ won: 1, who: w, cx: land, x1: land, txt: `Short ${kind === 'kickoff' ? 'kick-off' : 'drop-out'}, and ${this.nm(K, w)} wins it back!`, big: 'Won it back!' }); }
-    if ((r -= q.pen) < 0) { const at = kind === 'kickoff' ? 50 : kind === 'dropout' ? 90 : 80; const p = ev({ bad: 1, who: 0, cx: land, x1: land, txt: `${nk} puts it out on the full. Penalty to ${this.T[s].name}.` }); this.newSet(s, at, 30); this.penalty(at, 30); return p; }
+    if ((r -= q.pen) < 0) { // out on the full or under 10 m: a play-the-ball 10 m from the line of the kick and 10 m in from touch
+      const full = R() < .5, x = full ? land : 100 - base - rnd(6, 8.6), p = ev({ bad: full ? 1 : 2, who: 0, cx: x, x1: x, big: full ? 'Out on the full!' : 'Not 10!', txt: `${nk} ${full ? 'puts it out on the full' : 'does not get it 10 metres'}. Play-the-ball to ${this.T[s].name}, 10 metres from where it was kicked.` });
+      this.newSet(s, 90 - base, y < 30 ? 10 : 50); this.starts(pick([7, 9, 12]), true); return p; }
     const w = pick([1, 2, 4, 10, 11, 7]); this.newSet(s, land, y); this.starts(w); this.tk = 1; return ev({ who: w, cx: land, x1: land, txt: `They go short, but ${this.nm(s, w)} is up to the task.` });
   }
   scrum() { // Law 12: at least 20 m in from touch and 10 m off the goal line, and the next tackle is a zero tackle

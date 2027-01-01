@@ -433,10 +433,10 @@ class Stage {
         for (const p of [...A, ...D]) if (p !== K) { this.put(p, p.x, p.y); if (p.s === this.side) p.pose = 'ready'; } return;
       }
       if (t < tk + .2) K.pose = 'kick';
-      if (t < tl) { const u = seg(t, tk, tl); this.loose(lerp(kx, cx, u), lerp(30, out ? oy : H ? hy : ey, u), .8 + Math.sin(u * Math.PI) * (short ? 10 : 17) + u * (out ? 0 : 1.6)); this.b.spin = t * 8; if (!out) this.go(H || C, 'c', t, tk + (short ? 0 : .1), tl, H ? hx : cx, H ? hy : ey); if (H) { C.aim = [sx - d * 4.5, ey]; C.quick = true; } }
+      if (t < tl) { const u = seg(t, tk, tl); this.loose(lerp(kx, cx, u), lerp(30, out === 1 ? oy : H ? hy : ey, u), .8 + Math.sin(u * Math.PI) * (short ? 10 : 17) + u * (out ? 0 : 1.6)); this.b.spin = t * 8; if (!out) this.go(H || C, 'c', t, tk + (short ? 0 : .1), tl, H ? hx : cx, H ? hy : ey); if (H) { C.aim = [sx - d * 4.5, ey]; C.quick = true; } }
       if (short) {
-        for (const p of D) if (p !== C && p !== K && p !== rival) { p.aim = [kx - d * (6 + p.i % 4), lerp(p.y, ey, .4)]; p.quick = true; }
-        if (out) { if (t >= tl) { this.loose(cx - d * seg(t, tl, tE) * 2, oy + Math.sign(oy - 30) * seg(t, tl, tE) * 2, .4); this.flag = oy < 30 ? 0 : 1; this.refPose = 'sig'; } return; }
+        for (const p of D) if (p !== C && p !== K && p !== rival) { p.aim = out === 2 ? [kx - d * (1.5 + p.i % 3), lerp(p.y, ey, .05)] : [kx - d * (6 + p.i % 4), lerp(p.y, ey, .4)]; p.quick = true; }
+        if (out) { if (t >= tl) { this.big(); if (out === 2) { const e = seg(t, tl, tE); this.loose(cx - d * e * .8, ey, .35 + Math.abs(Math.sin(e * 7)) * (1 - e) * 1.4); this.refPose = 'sig'; return; } this.loose(cx - d * seg(t, tl, tE) * 2, oy + Math.sign(oy - 30) * seg(t, tl, tE) * 2, .4); this.flag = oy < 30 ? 0 : 1; this.refPose = 'sig'; } return; }
         if (rival) { this.go(rival, 'r', t, tk + .1, tl, cx + (ev.won ? -d : d) * 1.2, ey + .5); if (t > tl - .35 && t < tl + .22) { const z = Math.sin(seg(t, tl - .35, tl + .22) * Math.PI); C.z = z * 3; rival.z = z * 2.3; C.pose = rival.pose = 'leap'; } }
         if (t >= tl) { this.put(C, cx, ey); this.b.h = C; if (t > tl + .22) { C.z = 0; if (ev.big) this.big(); if (rival) { rival.pose = 'grab'; rival.z = 0; this.put(rival, cx + (ev.won ? -d : d) * 1.1, ey + .4); } } if (t > tE) { C.pose = 'down'; if (rival) rival.pose = 'down'; } if (t > tl + .1) this.snap(ev.won ? 'short' : 'no'); } return;
       }
