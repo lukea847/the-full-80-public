@@ -88,14 +88,14 @@ class Stage {
   set(teams) {
     this.T = teams; this.P = [0, 1].map(s => SLOTS.map((_, i) => ({ s, i, x: 50 + (s ? 1 : -1) * (10 + i % 4), y: s ? DEFY[i] ?? 30 : ATT[i][1], z: 0, ph: i * 1.7, face: s ? -1 : 1, v: 0 }))); this.b = { x: 50, y: 30, z: 0, h: null }; this.ev = null; this.cheer = null; this.ref = { x: 52, y: 40, ph: 0 }; this.tj = [{ x: 50, y: -.9 }, { x: 50, y: 60.8 }]; this.fans = null; this.fl = 0; this.refk = { a: '#f49ac1', b: '#1d1a26', s: '#1d1a26', pat: 'plain' };
   }
-  skipCel() { if (this.celOn && this.ev) this.et = Math.max(this.et, this.dur - .05); }
+  skipCel() { if (this.rev && this.ev) { this.et = Math.max(this.et, this.revEnd); return; } if (this.celOn && this.ev) this.et = Math.max(this.et, this.dur - .05); }
   flash(t, side, kind) { this.fx = [{ t, side, kind, a: 0 }]; }
   party(x, y, side) { const k = this.T[side].kit; for (let i = 0; i < 46; i++) this.conf.push({ x, y, z: 2, vx: rnd(-9, 9), vy: rnd(-5, 5), vz: rnd(8, 20), c: pick([k.a, k.b, '#ffc629', '#fff']), l: 1.8 }); }
   dust(x, y, n = 8, c = '#d9e8b4') { for (let i = 0; i < n; i++) this.conf.push({ x, y, z: .4, vx: rnd(-6, 6), vy: rnd(-3, 3), vz: rnd(3, 9), c, l: .7 }); }
   // Before you are asked for a call: everyone up, markers in, and the rest of the defence back onside in a line
   reform(o, done) {
     const rev = o.side ^ +o.fl, d = this.d0 = rev ? -1 : 1, x = rev ? 100 - o.x : o.x, y = o.y, gl = d > 0 ? 100 : 0; this.side = o.side; this.fl = +o.fl; this.A = this.P[o.side]; this.D = this.P[1 - o.side]; this.X = p => rev ? 100 - p : p;
-    if (!o.fs && o.kr == null) this.held = null; this.line = x; this.dl = o.fs ? clamp(x + d * 14, 0, 100) : Math.abs(gl - x) < 10.5 ? gl : x + d * 10; this.broken = false; this.cheer = null; this.celOn = false; this.refPose = null; this.refAt = null; const pb = o.ptb != null ? this.A[o.ptb] : null; for (const p of this.P.flat()) { p.cap = {}; p.lean = 0; p.rot = 0; }
+    if (!o.fs && o.kr == null) this.held = null; if (o.kr != null) this.upHold = false; this.line = x; this.dl = o.fs ? clamp(x + d * 14, 0, 100) : Math.abs(gl - x) < 10.5 ? gl : x + d * 10; this.broken = false; this.cheer = null; this.celOn = false; this.refPose = null; this.refAt = null; const pb = o.ptb != null ? this.A[o.ptb] : null; for (const p of this.P.flat()) { p.cap = {}; p.lean = 0; p.rot = 0; }
     this.re = { t: 0, o, d, x, y, pb, done, mk: pb ? [this.D[8], this.D[12]] : [], line: this.D.filter(p => p.i && !(pb && (p.i === 8 || p.i === 12)) && !(o.fs && p.i > 6)) };
   }
   reStep(dt) {
@@ -103,6 +103,7 @@ class Stage {
     if (pb) { this.go(pb, 're', t, .2, .55, x, y); if (t < .2) this.put(pb, pb.x, pb.y); if (t > .22) { pb.pose = t > .55 ? 'ptb' : null; pb.dazed = false; pb.z = 0; } if (t > .55) this.loose(x + d * .5, y, .25); else this.b.h = pb; }
     else if (o.kr == null && !o.fs) this.loose(x, y, .25);
     r.mk.forEach((m, i) => { m.aim = [x + d * (1.7 + i * 1.7), y + i * .4]; m.quick = true; m.busy = true; if (t > .5 && Math.hypot(m.x - m.aim[0], m.y - m.aim[1]) < .7) { m.pose = 'ready'; this.put(m, ...m.aim); } });
+    if (o.kr != null) { for (const p of this.D) if (p.i) { p.busy = true; const far = (p.x - x) * d, stop = 6 + p.i % 4 * 1.1; p.aim = far > stop ? [x + d * stop, lerp(p.y, y, .25)] : [p.x, p.y]; } if (t > .35 && !r.set) { r.set = 1; this.formed = true; const f = r.done; r.done = null; f?.(); } return; }
     r.line.forEach(p => { p.aim = [clamp(this.dl, 0, 100), clamp(lerp(DEFY[p.i] ?? (p.i === 8 ? 30.5 : 35.5), y, .1), 2, 58)]; p.busy = true; p.quick = true; if (t > 1.6) this.put(p, ...p.aim); }); // straight across the field, no stragglers
     const ok = r.line.every(p => Math.abs(p.x - this.dl) < .6 && Math.abs(p.y - p.aim[1]) < 1.6) && r.mk.every(m => m.pose === 'ready'); if ((ok && t > .6) || t > 6) { if (!r.set) { r.set = 1; this.formed = true; const f = r.done; r.done = null; f?.(); } }
   }
@@ -113,7 +114,7 @@ class Stage {
   }
   // ---- choreography. Each play becomes a list of timed cues in seconds.
   play(ev, done) {
-    ev.set = this.formed; this.formed = false; this.re = null; this.upHold = !!ev.up; this.ev = ev; this.et = 0; this.done = done; this.held = null; this.celOn = false; this.fans = null; this.prop = null; this.refPose = null; this.refAt = null; this.wob = null; this.flag = null; this.zz = 0; this.wrap = null; this.snapped = false; if (ev.tk !== 6) this.refUp = false; else if (!this.refUp) this.lastCall(); this.clk = null; this.tell = null; this.told = false; this.away = false; this.shown = false; this.cheer = null; this.broken = false; const side = ev.side ?? this.side ?? 0, fl = this.fl = +!!(ev.fl ?? this.fl), rev = side ^ fl, d = this.d0 = rev ? -1 : 1, X = p => rev ? 100 - p : p; this.side = side; this.A = this.P[side]; this.D = this.P[1 - side]; this.X = X;
+    ev.set = this.formed; this.formed = false; this.re = null; this.rev = null; this.upHold = !!ev.up; this.ev = ev; this.et = 0; this.done = done; this.held = null; this.celOn = false; this.fans = null; this.prop = null; this.refPose = null; this.refAt = null; this.wob = null; this.flag = null; this.zz = 0; this.wrap = null; this.snapped = false; if (ev.tk !== 6) this.refUp = false; else if (!this.refUp) this.lastCall(); this.clk = null; this.tell = null; this.told = false; this.away = false; this.shown = false; this.cheer = null; this.broken = false; const side = ev.side ?? this.side ?? 0, fl = this.fl = +!!(ev.fl ?? this.fl), rev = side ^ fl, d = this.d0 = rev ? -1 : 1, X = p => rev ? 100 - p : p; this.side = side; this.A = this.P[side]; this.D = this.P[1 - side]; this.X = X;
     const prone = ev.ptb != null ? this.A[ev.ptb] : null; for (const p of this.P.flat()) { p.cap = {}; p.lean = 0; p.rot = 0; if (ev.pk !== 'off') { p.z = 0; p.pose = null; p.dazed = false; } }
     if (prone && ev.pk !== 'off' && !ev.hand && !ev.set) prone.pose = 'down'; this.cues = []; this.ot = {};
     if (ev.big && (ev.type === 'half' || ev.type === 'full')) this.flash(ev.big, null); if (ev.type !== 'half' && ev.type !== 'full' && ev.type !== 'out') for (const p of this.P.flat()) p.hid = false; this.ref.hid = false;
@@ -132,7 +133,7 @@ class Stage {
   // play-the-ball: tackled man gets up, puts it down, rolls it back with his foot
   ruck(ev, rx, ry, d) {
     const A = this.A, D = this.D, dh = A[ev.dh], pb = ev.ptb != null ? A[ev.ptb] : null, far = Math.hypot(dh.x - rx, dh.y - ry), kr = ev.kr, T = kr ? clamp(far / 12, .18, 1.2) : ev.scrum ? .45 : clamp(Math.max(.62, far / 13), .62, 1.25); this.Truck = T; const roll = T - .2, tap = !kr && (ev.tap || (!pb && !ev.scrum)), mk = kr || ev.scrum || tap ? [] : [D[8], D[12]], pack = ev.scrum ? [...A, ...D].filter(p => p.i >= 7 && p !== dh).map(p => [p, p.x, p.y]) : [];
-    this.line = rx; const inGoal = d > 0 ? 100 : 0, off = ev.scrum ? clamp(rx + d * 14, 0, 100) : Math.abs(inGoal - rx) < 10.5 ? inGoal : rx + d * 10; this.dl0 = off;
+    this.line = rx; const inGoal = d > 0 ? 100 : 0, off = ev.scrum ? clamp(rx + d * 14, 0, 100) : kr ? rx + d * clamp(D.filter(p => p.i).map(p => (p.x - rx) * d).filter(q => q > 0).sort((a, b) => a - b)[3] ?? 10, 6, 14) : Math.abs(inGoal - rx) < 10.5 ? inGoal : rx + d * 10; this.dl0 = off;
     return t => {
       this.line = rx; if (t < T) this.dl = off; if (t < T + .75) for (const [p, x, y] of pack) { this.put(p, x, y); p.pose = 'bind'; } else for (const [p, x, y] of pack) { if (p.pose === 'bind') p.pose = null; if (t < T + 1) this.put(p, x, y); }
       if (kr) { if (t < T + .05) { this.go(dh, 'kr', t, 0, T, rx, ry); dh.look = d; } if (t < T) this.b.h = dh; return; }
@@ -152,7 +153,7 @@ class Stage {
     const yR = wide ? lerp(ry, ey, .86) : self ? ry : lerp(ry, ey, off ? .6 : ev.pk === 'two' ? .78 : .62), dep = wide ? { block: [6, 9.5, 7.5, 7], cutout: [6, 6.5, 8], hands: [5.5, 7, 7.5] }[ev.shape] || [6, 7, 7] : ev.pk === 'two' ? [5.5, ev.shape === 'back' ? 8 : 4] : off ? [2.6] : [4.6];
     const bk = ev.kr ? 0 : 1.7, N = [{ p: A[ev.dh], x: rx - d * bk, y: ry, tc: T0, rx: rx - d * bk, ry, tr: T0 + .06 }]; if (off) { N[0].x = N[0].rx = rx; N[0].tr = .34; }
     [...ch, ev.who].forEach((i, j) => { if (self) return; const f = N.at(-1), y = lerp(ry, yR, ev.shape === 'cutout' && j === n - 1 ? 1 : Math.pow((j + 1) / n, ev.shape === 'cutout' ? 1.25 : 1)), x = rx - d * (dep[j] ?? 7), tc = f.tr + .1 + Math.hypot(x - f.rx, y - f.ry) / 25, last = j === n - 1; N.push({ p: A[i], x, y, tc, rx: last ? x : x + d * (wide ? 2.6 : 2), ry: last ? y : y + dirY * .9, tr: last ? 1e9 : tc + (wide ? .3 : .26) }); });
-    const S = N.at(-1), t0 = self ? T0 : S.tc, sx = self ? rx - d * bk : S.x, sy = self ? ry : S.y, mv = (ev.moves || []).map(m => ({ ...m, p: D[m.i] })), smash = ev.hit != null, isTry = ev.type === 'try';
+    const S = N.at(-1), t0 = self ? T0 : S.tc, sx = self ? rx - d * bk : S.x, sy = self ? ry : S.y, mv = (ev.moves || []).map(m => ({ ...m, p: D[m.i] })), smash = ev.hit != null, isTry = ev.type === 'try' || ev.type === 'denied', no = ev.type === 'denied';
     // the line comes up to meet them; find where first contact happens
     const stand = this.dl0 ?? rx + d * 8, meet = clamp(rx + d * (wide ? 4.5 : 3.2), 0, 100), cx = Math.abs(ex - sx) < Math.abs(meet - sx) ? ex : meet;
     const pts = [[sx, sy]], bend = (R() < .5 ? -1 : 1); if (self && ev.kr) pts.push([lerp(rx, ex, .4), lerp(ry, ey, .55) + bend * 1.2]); else if (self && ev.scrum) { pts.push([rx - d * 1, ry + dirY * 3.6]); if ((ex - rx) * d > 5) pts.push([rx + d * 3, ry + dirY * 5.4]); } else if (self) { pts.push([rx - d * .8, ry + dirY * 1.8]); pts.push([lerp(rx, ex, .45), lerp(ry, ey, .7) + bend * .8]); }
@@ -168,7 +169,7 @@ class Stage {
     pts.push([endx, ey]); const C = curve(pts), v = wide ? 12.5 : ev.pk === 'hit' ? 10.5 : 11.5, tR = C.len / v + .12, tE = t0 + tR;
     mv.forEach(m => { m.t = t0 + tR * C.near(m.x); m.fall = m.side; });
     const tk = (ev.def || [7, 9, 6]).filter(i => !mv.some(m => m.i === i) && i !== ev.hit).slice(0, isTry ? 2 : 3).map(i => D[i]), HT = smash ? D[ev.hit] : null, dec = ev.decoy != null && ev.decoy !== ev.who && !ch.includes(ev.decoy) && !off ? A[ev.decoy] : null;
-    if (isTry) this.clk = [0, tE]; this.tell = tE + (smash ? .1 : 0); this.end = [ex, ey]; this.dur = tE + (isTry ? (ev.cel ? 1 + celDur(ev.cel) : 1.75) : smash ? 1.35 : ev.type === 'error' ? .95 : ev.held ? .3 : .5);
+    if (isTry) this.clk = [0, tE]; this.tell = tE + (smash ? .1 : 0); this.end = [ex, ey]; this.dur = tE + (no ? 2 : isTry ? (ev.cel ? 1 + celDur(ev.cel) : 1.75) : smash ? 1.35 : ev.type === 'error' ? .95 : ev.held ? .3 : .5);
     const decN = N[1], old = off ? D.filter(p => p.pose === 'grab') : [];
     this.script = t => {
       if (isTry && ev.cel && t > tE + 1) return this.celebrate(ev, t - tE - 1, run, d);
@@ -191,6 +192,7 @@ class Stage {
       if (isTry) {
         tk.forEach((p, i) => { p.busy = true; if (t < t0 + tR * .35) return; p.aim = [x - d * (1.6 + i * 1.7), y + (i ? 2 : -2)]; p.quick = true; if (u > .97 && Math.hypot(p.x - x, p.y - y) < 4.5) p.pose = 'dive'; });
         if (t >= tE - .28) { const k = seg(t, tE - .28, tE + .06); run.pose = 'dive'; run.z = Math.sin(k * Math.PI) * .9; }
+        if (t >= tE && no) { this.put(run, ex, ey); this.b.h = run; run.pose = t > tE + .5 ? null : 'down'; run.z = 0; this.refPose = 'sig'; this.big(); return; }
         if (t >= tE) { this.put(run, ex, ey); this.b.h = run; if (!this.shown) { this.party(ex, ey, this.side); this.dust(ex, ey, 10); this.refPose = 'point'; } this.big(); if (t > tE + .55) { run.pose = 'cheer'; this.cheer = this.side; } } return;
       }
       if (smash) { // big shot from a forward
@@ -206,28 +208,41 @@ class Stage {
       if (t > tE - .2 && t < tE) run.pose = 'drive';
       if (t >= tE) { this.put(run, ex, ey); this.b.h = run; if (ev.held) { run.pose = 'fend'; return; } const k = t - tE; run.pose = k > .1 ? 'down' : 'drive'; tk.forEach((p, i) => { if (i < 2 && k > .14) p.pose = 'down'; }); }
     };
+    if (ev.ref) this.upstairs(ev, tE, run);
+  }
+  // Too close to call: hold the result, show it again twice in slow motion, then the decision
+  upstairs(ev, tE, man) {
+    const play = this.script, d = this.d0, lead = .8, one = 1.9, RV = lead + one * 2 + .9, back = .62; this.dur += RV; this.tell += RV; this.revEnd = tE + RV; let n = -1;
+    this.script = t => {
+      if (t < tE) return play(t); if (t >= tE + RV) { if (this.rev) { this.rev = null; this.ref.hid = false; for (const p of this.P.flat()) p.hid = false; } return play(t - RV); }
+      const a = t - tE, k = a < lead ? -1 : Math.min(1, Math.floor((a - lead) / one)), u = a < lead ? 1 : Math.min(1, (a - lead - k * one) / (one * .82)); if (!this.rev) { this.onRef?.(ev); this.refAt = [this.X(96), clamp(ev.y1, 12, 48)]; }
+      if (k !== n) { n = k; man.cap.fx = null; if (k >= 0) this.wipe = .22; } this.refPose = 'sig'; this.rev = { why: ev.ref, n: k, wait: k === 1 && a > lead + one * 2, a }; play(tE - .001 - back * (1 - u));
+      man.pose = 'dive'; const near = this.P.flat().filter(p => p !== man).map(p => [Math.hypot(p.x - man.x, p.y - man.y) + (p.s === man.s ? 9 : 0), p]).sort((a, b) => a[0] - b[0]), F = this.fwd(0), mx = man.nx ?? man.x, my = man.ny ?? man.y; this.ref.hid = true;
+      near.forEach(([q, p], j) => { const g = p.pose; if (j < 2) { const sg = j ? -1 : 1; this.put(p, ...(this.end3 ? [mx + F * 1.5, clamp(my + sg * 1.7, .6, 59.4)] : [mx + sg * 1.5 - d * .6, Math.max(.4, my - 1.5)])); p.pose = 'grab'; p.hid = false; } else { this.put(p, p.x, p.y); p.pose = g; p.hid = Math.hypot(p.x - mx, p.y - my) < 7; } }); this.focus = [man.nx ?? man.x, man.ny ?? man.y]; this.zoomTo = k < 0 ? 1.5 : 2.3;
+    };
   }
   planKick(ev, d, X) {
-    const A = this.A, D = this.D, rx = X(ev.x0), ry = ev.y0, ruck = this.ruck(ev, rx, ry, d), T0 = this.Truck, K = A[ev.who], k = ev.kind, back = k === 'chip' ? 5 : k === 'grubber' ? 6 : k === 'bomb' ? 9 : 11, ks = ry > 30 ? -1 : 1, kx = rx - d * back, ky = ry + ks * 5, tc = T0 + .1 + Math.hypot(back, 5) / 22, tk = tc + .42;
-    const own = ev.try || ev.keep, C = own ? A[ev.to] : D[ev.fc ?? 0], lx = X(own ? ev.land ?? ev.x1 : Math.min(ev.x1, 104)), ly = ev.y1, dist = Math.hypot(lx - kx, ly - ky), tl = tk + (k === 'bomb' ? 2 : k === 'grubber' ? dist / 21 : k === 'chip' ? 1.15 : clamp(dist / 32, 1, 1.7)), fx = X(ev.x1), tE = tl + (ev.try ? Math.abs(fx - lx) / 10 + .15 : ev.keep || ev.ret ? Math.max(.4, Math.abs((ev.ret || Math.abs(fx - lx))) / 9) : .5), rxE = own ? fx : lx - d * (ev.ret || 0);
-    const chase = A.filter(p => [1, 2, 3, 4, 10, 11, 0].includes(p.i) && p !== K && p !== C && p.i !== ev.ptb).sort((a, b) => Math.abs(a.y - ly) - Math.abs(b.y - ly)).slice(0, 3), cov = D.filter(p => [1, 4, 0, 2, 3].includes(p.i) && p !== C).sort((a, b) => Math.abs(a.y - ly) - Math.abs(b.y - ly)).slice(0, 2); if (ev.try) this.clk = [0, tE]; this.tell = ev.drop ? tl + .3 : tE; this.end = [fx, ly]; this.dur = tE + (ev.try ? (ev.cel ? 1 + celDur(ev.cel) : 1.6) : .45);
+    const go = ev.try || ev.deny, A = this.A, D = this.D, rx = X(ev.x0), ry = ev.y0, ruck = this.ruck(ev, rx, ry, d), T0 = this.Truck, K = A[ev.who], k = ev.kind, back = k === 'chip' ? 5 : k === 'grubber' ? 6 : k === 'bomb' ? 9 : 11, ks = ry > 30 ? -1 : 1, kx = rx - d * back, ky = ry + ks * 5, tc = T0 + .1 + Math.hypot(back, 5) / 22, tk = tc + .42;
+    const own = go || ev.keep, C = own ? A[ev.to] : D[ev.fc ?? 0], lx = X(own ? ev.land ?? ev.x1 : Math.min(ev.x1, 104)), ly = ev.y1, dist = Math.hypot(lx - kx, ly - ky), tl = tk + (k === 'bomb' ? 2 : k === 'grubber' ? dist / 21 : k === 'chip' ? 1.15 : clamp(dist / 32, 1, 1.7)), fx = X(ev.x1), tE = tl + (go ? Math.abs(fx - lx) / 10 + .15 : ev.keep || ev.ret ? Math.max(.4, Math.abs((ev.ret || Math.abs(fx - lx))) / 9) : .5), rxE = own ? fx : lx - d * (ev.ret || 0);
+    const chase = A.filter(p => [1, 2, 3, 4, 10, 11, 0].includes(p.i) && p !== K && p !== C && p.i !== ev.ptb).sort((a, b) => Math.abs(a.y - ly) - Math.abs(b.y - ly)).slice(0, 3), cov = D.filter(p => [1, 4, 0, 2, 3].includes(p.i) && p !== C).sort((a, b) => Math.abs(a.y - ly) - Math.abs(b.y - ly)).slice(0, 2); if (go) this.clk = [0, tE]; this.tell = ev.drop ? tl + .3 : tE; this.end = [fx, ly]; this.dur = tE + (go ? (ev.cel ? 1 + celDur(ev.cel) : 1.6) : .45);
     this.script = t => {
-      if (ev.try && ev.cel && t > tE + 1) return this.celebrate(ev, t - tE - 1, C, d);
+      if (go && ev.cel && t > tE + 1) return this.celebrate(ev, t - tE - 1, C, d);
       ruck(t); if (t < T0) { K.aim = [kx, ky]; K.quick = true; } if (t >= T0 && t < T0 + .2) A[ev.dh].pose = 'pass';
       if (t > T0) { this.dl = this.dl0 - d * clamp((t - T0) * 7, 0, 7); if (t > tk) { const u = seg(t, tk, tl); this.dl = lerp(this.dl0 - d * 4, lx, u * .8); this.line = lerp(rx, lx - d * 6, u * .85); } }
       if (t >= T0 && t < tc) { if (!K.cap.k) K.cap.k = [K.x, K.y]; this.go(K, 'gk', t, T0, tc, kx, ky); this.pass([rx - d * 1.7, ry], [kx, ky], seg(t, T0, tc)); }
       if (t >= tc && t < tk) { this.put(K, kx + d * seg(t, tc, tk) * 1.8, ky); this.b.h = K; if (t > tk - .12) K.pose = 'kick'; } if (t >= tk && t < tk + .25) { K.pose = 'kick'; this.put(K, kx + d * 1.8, ky); }
       if (t >= tk && t < tl) { const u = seg(t, tk, tl), x = lerp(kx + d * 2, lx, u), y = lerp(ky, ly, u); this.loose(x, y, k === 'grubber' ? Math.abs(Math.sin(u * dist * .35)) * 1.2 + .3 : .8 + Math.sin(u * Math.PI) * (k === 'bomb' ? 22 : k === 'chip' ? 8 : 10) + (own || ev.catch) * u * 1.2); this.b.spin = t * (k === 'bomb' ? 9 : 14); }
-      if (t > tk - .1) { chase.forEach((p, i) => { p.quick = true; p.aim = [lx - d * (1.5 + i), ly + (i - 1) * 2.4]; }); cov.forEach((p, i) => { p.quick = true; p.aim = [lx + d * (1 + i), ly + (i ? 2.5 : -2.5)]; }); if (t < tl) { if (!this.go(C, 'c', t, Math.max(tk, tl - 1.7), tl, lx, ly)) C.aim = [lx + (own ? -d * 14 : d * 3), ly]; } }
+      if (t > tk - .1) { chase.forEach((p, i) => { p.quick = true; p.aim = [lx - d * ((ev.up && k !== 'bomb' ? 5.5 : 1.5) + i * 1.3), ly + (i - 1) * (ev.up ? 3.6 : 2.4)]; }); cov.forEach((p, i) => { p.quick = true; p.aim = [lx + d * (1 + i), ly + (i ? 2.5 : -2.5)]; }); if (t < tl) { if (!this.go(C, 'c', t, Math.max(tk, tl - 1.7), tl, lx, ly)) C.aim = [lx + (own ? -d * 14 : d * 3), ly]; } }
       if (k === 'bomb' && t > tl - .35 && t < tl + .25) { const z = Math.sin(seg(t, tl - .35, tl + .25) * Math.PI); C.z = z * 3; C.pose = 'leap'; const o = own ? cov[0] : chase[0]; if (o) { this.put(o, lx + (own ? d : -d) * 1.3, ly + .4); o.z = z * 2.3; o.pose = 'leap'; } }
       if (k === 'touch' && t >= tl) { this.loose(lx + d * seg(t, tl, tE) * 3, ly + Math.sign(ly - 30) * seg(t, tl, tE) * 3, .4); this.big(); this.flag = ly < 30 ? 0 : 1; C.aim = [lx, ly < 30 ? 3 : 57]; return; }
       if (t >= tl) {
         if (ev.drop) { const e = seg(t, tl, tl + .75); this.put(C, lx, ly); C.look = -d; C.pose = e < .3 ? 'leap' : e < 1 ? 'crouch' : null; this.loose(lx - d * e * 3.5, ly + e * 1.8, (1 - e) * 2 + Math.abs(Math.sin(e * 7)) * 1.4 * (1 - e) + .3); this.b.spin = e * 12; if (e > .2) this.big(); return; }
-        const u = seg(t, tl, tE), wob = Math.sin(u * 5) * (ev.ret > 5 ? 2 : .5); this.put(C, lerp(lx, rxE, u), clamp(ly + (ev.try ? 0 : wob * (1 - u)), 2, 58)); this.b.h = C; if (k !== 'bomb' || t > tl + .25) { C.z = 0; C.pose = null; }
-        if (ev.try) { if (t > tE - .25) { C.pose = 'dive'; C.z = Math.sin(seg(t, tE - .25, tE + .08) * Math.PI) * .9; } if (t >= tE) { if (!this.shown) { this.party(fx, ly, this.side); this.dust(fx, ly, 10); } this.big(); if (t > tE + .5) { C.pose = 'cheer'; this.cheer = this.side; } } return; }
-        const g = own ? cov : chase; g.slice(0, 2).forEach((p, i) => { p.aim = [this.C0(C) + (own ? d : -d) * (1.2 - i * 1.6), ly + (i ? 1.2 : 0)]; if (t > tE - .15 && Math.hypot(p.x - C.x, p.y - C.y) < 3.4) p.pose = t > tE + .12 ? 'down' : 'grab'; }); if (ev.up) { C.pose = 'hold'; C.look = -d; } else if (t >= tE + .06) { C.pose = 'down'; this.big(); }
+        const u = seg(t, tl, tE), wob = Math.sin(u * 5) * (ev.ret > 5 ? 2 : .5); this.put(C, lerp(lx, rxE, u), clamp(ly + (go ? 0 : wob * (1 - u)), 2, 58)); this.b.h = C; if (k !== 'bomb' || t > tl + .25) { C.z = 0; C.pose = null; }
+        if (go) { if (t > tE - .25) { C.pose = 'dive'; C.z = Math.sin(seg(t, tE - .25, tE + .08) * Math.PI) * .9; } if (t >= tE && ev.deny) { this.put(C, fx, ly); C.pose = t > tE + .5 ? null : 'down'; C.z = 0; this.refPose = 'sig'; this.big(); return; } if (t >= tE) { if (!this.shown) { this.party(fx, ly, this.side); this.dust(fx, ly, 10); } this.big(); if (t > tE + .5) { C.pose = 'cheer'; this.cheer = this.side; } } return; }
+        const g = own ? cov : chase; if (!ev.up) g.slice(0, 2).forEach((p, i) => { p.aim = [this.C0(C) + (own ? d : -d) * (1.2 - i * 1.6), ly + (i ? 1.2 : 0)]; if (t > tE - .15 && Math.hypot(p.x - C.x, p.y - C.y) < 3.4) p.pose = t > tE + .12 ? 'down' : 'grab'; }); if (ev.up) { C.pose = 'hold'; C.look = -d; } else if (t >= tE + .06) { C.pose = 'down'; this.big(); }
       }
     };
+    if (ev.ref) this.upstairs(ev, tE, C);
   }
   // a player takes a knee, the doctor and trainer check on him, then he walks off between them to applause
   planInjury(ev, d) {
@@ -396,6 +411,7 @@ class Stage {
         else if (p.i === 0) { tx = clamp(line + d * 27, -4, 104); ty = lerp(30, b.y, .4); }
         else if (p.i === 8 || p.i === 12) { tx = dl + d * 1.5; ty = b.y + (p.i === 8 ? 5.5 : -5.5); fast = this.broken ? 8.5 : 10; }
         else { tx = clamp(dl + d * (p.i === 1 || p.i === 4 ? 1.8 : 0), -3, 103); ty = lerp(DEFY[p.i], b.y, this.broken ? .4 : .12); fast = this.broken ? 8 + p.i % 4 * .7 : 11; }
+        if (ev?.kr && !off && !p.aim && (p.x - b.x) * d > 1 && (tx - p.x) * d > 0) tx = p.x; // nobody backs away from a kick return
         const dx = tx - p.x, dy = ty - p.y, dist = Math.hypot(dx, dy), want = Math.min(dist * 4, fast); p.v += clamp(want - p.v, -50 * dt, 26 * dt); if (dist > .05) { const s = Math.min(dist, p.v * dt); p.x += dx / dist * s; p.y += dy / dist * s; }
       }
       const vx = (p.x - ox) / dt, vy = (p.y - oy) / dt, sp = Math.hypot(vx, vy); p.vx = lerp(p.vx || 0, vx, .3); p.vy = lerp(p.vy || 0, vy, .3); if (p.ctl) p.v = Math.min(sp, 12); p.mv = sp > 1.1 && (!p.pose || ['pass', 'fend', 'step', 'grab', 'drive'].includes(p.pose)); p.ph += dt * Math.min(sp * 1.75, 19); p.face = p.mv && Math.abs(vx) > 2.5 && !(p.s !== side && p.dl) ? Math.sign(vx) : p.mv && Math.abs(vx) > 1 ? p.face : this.fwd(p.s); if (p.look) p.face = p.look; else if (p.pose === 'fly') p.face = this.fwd(p.s);
@@ -450,7 +466,7 @@ class Stage {
   }
   draw() {
     const { c, W, H, top, u } = this, S = this.d; c.setTransform(S, 0, 0, S, 0, 0); const sk = this.shake || 0; if (sk) c.translate(Math.sin(this.t * 90) * Math.min(sk * 22, 7), Math.cos(this.t * 77) * Math.min(sk * 16, 5));
-    const e3 = this.camera === 'end' && this.P && !this.celOn && !this.still && !['out', 'half', 'full'].includes(this.ev?.type) && !this.sideHold; if (e3 !== !!this.end3) { this.end3 = e3; this.wipe = Math.max(this.wipe || 0, .22); this.exs = null; } if (e3) { const now = performance.now() / 1000; this.aimCam(Math.max(0, Math.min(.1, now - (this.t3 ?? now)))); this.t3 = now; }
+    const e3 = this.camera === 'end' && this.P && !this.celOn && !(this.rev && this.rev.n === 1) && !this.still && !['out', 'half', 'full'].includes(this.ev?.type) && !this.sideHold; if (e3 !== !!this.end3) { this.end3 = e3; this.wipe = Math.max(this.wipe || 0, .22); this.exs = null; } if (e3) { const now = performance.now() / 1000; this.aimCam(Math.max(0, Math.min(.1, now - (this.t3 ?? now)))); this.t3 = now; }
     c.save(); const Z = this.zoom || 1; if (Z > 1.01 && this.fz) { const X = this.sx(...this.fz), Y = this.sy(this.fz[1], this.fz[0]) - this.gh * .5; c.translate(W / 2, H * .56); c.scale(Z, Z); c.translate(-lerp(W / 2, X, Math.min(1, (Z - 1) * 3)), -lerp(H * .56, Y, Math.min(1, (Z - 1) * 3))); }
     const wet = this.wx === 'rain', hot = this.wx === 'heat'; if (e3) this.backdrop(wet, hot); else { if (this.night && this.T) this.arena(top * .1, top * .97, 5000 + (this.cam - 50) * u * .55, W / 2 - (this.cam - 26) * u * .55); else {
     let g = c.createLinearGradient(0, 0, 0, top); g.addColorStop(0, wet ? '#5d6b7a' : hot ? '#f08a4b' : '#5cc3e6'); g.addColorStop(1, wet ? '#a9b4bd' : hot ? '#ffd98a' : '#ffe3a8'); c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -481,7 +497,7 @@ class Stage {
     for (const x of [0, 100]) { it.push([this.key(x, 26), post(x, 26)], [this.key(x, 34), post(x, 34)], [this.key(x, 33.9), () => { if (!seen(x)) return; const G = this.gh * (e3 ? this.k3(x, 30) * 1.25 : 1); c.strokeStyle = INK; c.lineWidth = 7; c.beginPath(); c.moveTo(this.sx(x, 26), this.sy(26, x) - G * 1.05); c.lineTo(this.sx(x, 34), this.sy(34, x) - G * 1.05); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 4; c.stroke(); }]); }
     const b = this.b; if (!b.h) it.push([this.key(b.x, b.y) + .3, () => { if (!seen(b.x)) return; const G = this.gh * (e3 ? this.k3(b.x, b.y) : 1), X = this.sx(b.x, b.y), Y = this.sy(b.y, b.x); c.fillStyle = 'rgba(20,50,20,.35)'; c.beginPath(); c.ellipse(X, Y, 6, 2.5, 0, 0, 7); c.fill(); ball(c, X, Y - b.z * G / 5, G * .13, b.spin || 0); }]);
     const off = (p, y, up, k) => it.push([this.key(p.x, y), () => { if (!seen(p.x)) return; const X = this.sx(p.x, y), h = this.gh * this.k3(p.x, y, .8, 1.1); if (X < -40 || X > W + 40) return; guy(c, X, this.sy(y, p.x), h, { k: this.refk, n: k ? 6 : 1, face: p.face, run: p.mv && !up, ph: p.ph, pose: up ? 'leap' : null }); c.strokeStyle = INK; c.lineWidth = 2; const fx = X + h * .16, fy = this.sy(y, p.x) - h * (up ? 1.0 : .42); c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx, fy - h * .34); c.stroke(); c.fillStyle = '#ffc629'; c.fillRect(fx, fy - h * .34, h * .22, h * .15); }]);
-    if (!this.celOn && this.ev?.type !== 'injury') this.tj.forEach((j, k) => off(j, j.y, this.flag === k, k));
+    if (!this.celOn && !this.rev && this.ev?.type !== 'injury') this.tj.forEach((j, k) => off(j, j.y, this.flag === k, k));
     for (const x of [0, 100]) for (const y of [0, 60]) it.push([this.key(x, y + .1), () => { if (!seen(x)) return; const G = this.gh * (e3 ? this.k3(x, y) : 1), X = this.sx(x, y), Y = this.sy(y, x), w = this.wob && Math.abs(this.wob.x - x) < 1 && this.wob.y === y ? Math.sin(this.t * 26) * 7 : 0; c.strokeStyle = INK; c.lineWidth = 7; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + w, Y - G * .8); c.stroke(); c.strokeStyle = '#e8432e'; c.lineWidth = 4; c.stroke(); }]);
     if (this.fans) for (const f of this.fans) if (this.et > f.t) it.push([this.key(f.x, f.y), () => seen(f.x) && guy(c, this.sx(f.x, f.y), this.sy(f.y, f.x), this.gh * this.k3(f.x, f.y, .8, 1.05), { k: f.k, n: f.n, face: f.face, run: f.mv, ph: f.ph, pose: f.mv ? null : f.medic ? (f.walk ? null : 'crouch') : f.sit ? 'clap' : 'cheer', z: (f.z0 || 0) * this.gh * .3 + (f.mv || f.medic ? 0 : Math.abs(Math.sin(this.t * 7 + f.n)) * (f.sit ? 2 : 9)), t: this.t })]);
     if (this.prop) { const q = this.prop; it.push([this.key(q.x, q.y + .2), () => { const X = this.sx(q.x, q.y), Y = this.sy(q.y, q.x) - q.z * this.gh / 5, L = this.gh * .5 * q.d; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.moveTo(X - L, Y); c.lineTo(X + L, Y); c.stroke(); c.fillStyle = '#ffc629'; c.beginPath(); c.moveTo(X + L * 1.5, Y); c.lineTo(X + L * .8, Y - 6); c.lineTo(X + L * .8, Y + 6); c.closePath(); c.fill(); c.stroke(); }]); }
@@ -489,7 +505,7 @@ class Stage {
     if (this.star) { const st = this.star; it.push([this.key(st.x, st.y) + 3, () => { const X = this.sx(st.x, st.y), Y = this.sy(st.y, st.x) - this.gh * .6, R1 = this.gh * (.5 + st.a * 1.7); c.save(); c.globalAlpha = clamp(1.4 - st.a * 2.3, 0, 1); c.beginPath(); for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283, q = i % 2 ? R1 * .5 : R1; c.lineTo(X + Math.cos(a) * q, Y + Math.sin(a) * q * .85); } c.closePath(); c.fillStyle = '#ffc629'; c.strokeStyle = INK; c.lineWidth = 3; c.fill(); c.stroke(); c.restore(); }]); }
     for (const q of this.conf) it.push([this.key(q.x, q.y), () => { if (!seen(q.x)) return; c.fillStyle = q.c; c.fillRect(this.sx(q.x, q.y), this.sy(q.y, q.x) - q.z * this.gh / 5, 6, 5); }]);
     it.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
-    if (b.h && !this.mute && seen(b.h.x)) { const p = b.h, t = surname(this.T[p.s].xiii[p.i].n); c.font = '600 14px Rubik,sans-serif'; const w = c.measureText(t).width + 14, X = clamp(this.sx(p.x, p.y), w / 2 + 4, W - w / 2 - 4), Y = this.sy(p.y, p.x) - this.gh * 1.28 * (e3 ? this.k3(p.x, p.y) : 1); c.fillStyle = INK; c.beginPath(); c.roundRect(X - w / 2, Y - 11, w, 22, 11); c.fill(); c.fillStyle = '#fff'; c.fillText(t, X, Y + 1); }
+    if (b.h && !this.mute && !this.rev && seen(b.h.x)) { const p = b.h, t = surname(this.T[p.s].xiii[p.i].n); c.font = '600 14px Rubik,sans-serif'; const w = c.measureText(t).width + 14, X = clamp(this.sx(p.x, p.y), w / 2 + 4, W - w / 2 - 4), Y = this.sy(p.y, p.x) - this.gh * 1.28 * (e3 ? this.k3(p.x, p.y) : 1); c.fillStyle = INK; c.beginPath(); c.roundRect(X - w / 2, Y - 11, w, 22, 11); c.fill(); c.fillStyle = '#fff'; c.fillText(t, X, Y + 1); }
     c.restore(); c.textAlign = 'center'; c.textBaseline = 'middle';
     if (wet) { c.fillStyle = 'rgba(30,45,65,.16)'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(225,238,250,.5)'; c.lineWidth = 1.4; c.beginPath(); for (let i = 0; i < 90; i++) { const x = (i * 97 + this.t * 60 * (3 + i % 3)) % (W + 40) - 20, y = (i * 53 + this.t * 640) % (H + 30) - 15; c.moveTo(x, y); c.lineTo(x - 4, y + 15); } c.stroke(); }
     if (this.wx === 'wind') { c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 7; i++) { const x = (i * 171 + this.t * 330) % (W + 160) - 120, y = H * (.12 + i * .12); c.moveTo(x, y); c.quadraticCurveTo(x + 35, y - 7, x + 70, y); } c.stroke(); }
@@ -498,7 +514,11 @@ class Stage {
       const a = this.bub, q = Math.min(1, a / .25), R0 = clamp(H * .15, 38, 66) * (a > 2.15 ? Math.max(0, (2.4 - a) / .25) : q), X = W - R0 - 14, Y = H - R0 - 14, up = clamp((a - .25) / .3, 0, 1); if (R0 > 2) { c.save(); c.beginPath(); c.arc(X, Y, R0, 0, 7); c.fillStyle = '#4eae4c'; c.fill(); c.save(); c.clip(); const h = R0 * 2; guy(c, X - R0 * .08, Y + R0 * 1.28, h, { k: this.refk, n: 2, face: 1, view: 'f', pose: up ? 'up1' : null, t: this.t }); c.restore(); c.beginPath(); c.arc(X, Y, R0, 0, 7); c.lineWidth = 4; c.strokeStyle = INK; c.stroke(); c.font = `${R0 * .5}px "Lilita One",sans-serif`; c.lineJoin = 'round'; c.lineWidth = R0 * .15; c.strokeText('Last!', X, Y + R0 * .78); c.fillStyle = '#c6f135'; c.fillText('Last!', X, Y + R0 * .78); c.restore(); }
     }
     if (this.wipe) { c.fillStyle = `rgba(255,246,228,${this.wipe * 4})`; c.fillRect(-9, -9, W + 18, H + 18); }
-    if (this.count != null) { const z = clamp(W * .075, 26, 52), red = this.count === 'SIREN'; c.font = `${z}px "Lilita One",sans-serif`; const w = c.measureText(this.count).width + z * .8; c.fillStyle = red && Math.sin(this.t * 20) > 0 ? '#ffc629' : '#d93a26'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(W / 2 - w / 2, 58, w, z * 1.25, 10); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.fillText(this.count, W / 2, 58 + z * .68); }
+    if (this.rev) { // the big screen
+      const q = this.rev, z = clamp(W * .062, 21, 40), y = H - z * 2.5; c.fillStyle = 'rgba(12,10,26,.9)'; c.fillRect(0, y, W, z * 2.5); c.fillStyle = '#c6f135'; c.fillRect(0, y, W, 4); c.textAlign = 'left'; c.font = `${z * .78}px "Lilita One",sans-serif`; c.fillText('VIDEO REF', 14, y + z * .78); c.fillStyle = '#fff'; c.font = `${z}px "Lilita One",sans-serif`; c.fillText({ held: 'Did he get it down?', touch: 'Was he in touch?', knock: 'Did he lose it?', ground: 'Did he ground it?' }[q.why], 14, y + z * 1.78, W - 28);
+      c.textAlign = 'right'; c.font = `${z * .7}px "Lilita One",sans-serif`; c.fillStyle = Math.sin(q.a * 9) > 0 ? '#ffc629' : '#a88a2a'; c.fillText(q.wait ? 'DECISION PENDING' : q.n < 0 ? 'CHECKING' : `REPLAY ${q.n + 1}`, W - 14, y + z * .78); c.textAlign = 'center';
+    }
+    if (this.count != null && !this.rev) { const z = clamp(W * .075, 26, 52), red = this.count === 'SIREN'; c.font = `${z}px "Lilita One",sans-serif`; const w = c.measureText(this.count).width + z * .8; c.fillStyle = red && Math.sin(this.t * 20) > 0 ? '#ffc629' : '#d93a26'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(W / 2 - w / 2, 58, w, z * 1.25, 10); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.fillText(this.count, W / 2, 58 + z * .68); }
     for (const f of this.fx) { const k = f.a < .16 ? f.a / .16 * 1.12 : 1, z = Math.min(W * .15, H * .2, 92); c.save(); c.globalAlpha = f.a > 1.45 ? (1.7 - f.a) * 4 : 1; c.translate(W / 2, H * .3); c.rotate(-.05); c.scale(k, k); c.font = `${z}px "Lilita One",sans-serif`; c.lineJoin = 'round'; c.lineWidth = z * .2; c.strokeStyle = INK; c.strokeText(f.t, 0, 0, W * .9); c.fillStyle = f.kind === 'hit' ? '#ff6a4d' : f.side === 1 ? '#ffffff' : '#ffc629'; c.fillText(f.t, 0, 0, W * .9); c.restore(); }
   }
   man(p) {

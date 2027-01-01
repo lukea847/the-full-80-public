@@ -299,6 +299,7 @@ class Match {
   where() { return Math.abs(this.pos - 50) < 1 ? 'on halfway' : this.pos > 50 ? `${Math.max(1, Math.round(100 - this.pos))} m out` : `on your own ${Math.round(this.pos)}`; }
   near(y) { const L = lanes(y, this.y); return this.fs ? L.filter(i => i < 7) : L; } // forwards are still bound in the scrum
   moves(c, y, n, fb) { const L = this.fs ? this.near(y) : lanes(y, this.py), f = i => ({ k: R() < (FWD.includes(c) ? .7 : .28) ? 'fend' : 'step', i }), a = []; for (let j = 0; j < n; j++) a.push(f(L[j])); if (fb) a.push(f(0)); this.st[1 - this.poss].mt += a.length; return a; }
+  review(y, k) { const e = y < 10 || y > 50, q = R(); return e ? q < .5 ? 'touch' : q < .6 ? 'knock' : null : ['hit', 'scoop', 'two', 'off'].includes(k) ? q < .36 ? 'held' : q < .44 ? 'knock' : null : q < .2 ? 'knock' : null; }
   doPlay(o) {
     const { k, c } = o, s = this.poss, T = this.T[s], st = this.st[s], q = this.odds(o), n = i => i == null ? '' : this.nm(s, i), dn = i => this.nm(1 - s, i), y = o.y, back = o.k === 'off';
     this.ext = false; this.hist[s].push(k); if (back) st.of++; this.px = this.pos; this.py = this.y; if (!back) this.tick(rnd(.36, .5));
@@ -307,18 +308,25 @@ class Match {
     let r = R(); const hit = p => (r -= p) < 0, was = [this.lastC, this.prevOK], done = p => { this.prev = this.lastC = c; this.prevOK = true; return p; };
     if (hit(q.pen)) { const p = ev({ type: 'pen', x1: this.pos, y1: this.y, big: 'Penalty', txt: `Penalty to ${T.name}. ${say('pen', V())}` }); this.penalty(this.pos, this.y); return p; }
     if (hit(q.err)) {
+      if (this.pos >= 82 && R() < .5) { // over the line, but
+        const edge = y < 10 || y > 50, why = edge && R() < .65 ? 'touch' : 'knock', Y = why === 'touch' ? (y < 30 ? 1 : 59) : y, p = ev({ type: 'denied', ref: why, x1: why === 'touch' ? 100.4 : 101.6, y1: Y, big: 'No try!', txt: why === 'touch' ? `No try! ${pick([`${n(c)}'s foot is on the line before he gets it down.`, `${n(c)} has an elbow in touch. So close.`])} Scrum, ${this.T[1 - s].name} feed.` : `No try! ${pick([`${n(c)} loses it as he reaches out.`, `It comes free from ${n(c)} right on the line.`])} Scrum, ${this.T[1 - s].name} feed.` }); st.err++; this.turnover(96, clamp(Y, 4, 56)); this.state = 'scrum'; return p;
+      }
       const smash = R() < .4 && k !== 'spread', to = clamp(this.pos + (smash ? rnd(0, 3) : rnd(1, 6)), 1, 99), h = smash ? this.hitman(L) : null; st.err++; if (smash) this.st[1 - s].bh++;
       const p = ev({ type: 'error', x1: to, y1: y, hit: h, big: smash ? 'Big hit!' : '', txt: smash ? say('smashball', { ...V(), d: dn(h) }) : back ? say('erroff', V()) : say(this.wx === 'rain' && R() < .6 ? 'wet' : 'err', V()) }); this.turnover(to, y); this.state = 'scrum'; if (this.clock < this.lim) p.txt += ' Scrum.'; return p;
     }
     this.st[1 - s].tk += R() < .6 ? 3 : 2;
     if (hit(q.long)) { const m = this.moves(c, y, 1, R() < .65); this.y = clamp(y + rnd(-7, 7), 4, 56); st.lb++; st.m += 100 - this.pos; const p = ev({ type: 'try', long: 1, moves: m, x1: 103, y1: this.y, big: 'Try!', txt: way + say('long', { ...V(), b: beat(m) }) }); this.addTry(c); return p; }
     if (hit(q.brk)) { const m = this.moves(c, y, 1), g = Math.max(Math.min(rnd(22, 62) + q.d, 97 - this.pos), Math.min(16, 97 - this.pos)); this.y = clamp(y + rnd(-7, 7), 4, 56); st.lb++; st.m += g; this.pos += g; return done(ev({ type: 'break', moves: m, x1: this.pos, y1: this.y, txt: way + say('brk', { ...V(Math.floor(g)), b: beat(m) }) })); }
-    if (hit(q.close)) { const m = R() < .65 ? this.moves(c, y, 1) : []; this.y = y; const p = ev({ type: 'try', moves: m, x1: 102, y1: y, big: 'Try!', txt: way + (m.length && R() < .45 ? `${beat(m)} and scores!` : say({ hit: 'tryhit', two: 'tryshort', spread: 'trywide', scoop: 'tryscoop', off: 'tryoff', ret: 'tryhit', wing: 'trywide', rspr: 'trywide' }[k], V())) }); this.addTry(c); return p; }
+    if (hit(q.close)) { const m = R() < .65 ? this.moves(c, y, 1) : [], ref = this.review(y, k), Y = ref === 'touch' ? (y < 30 ? 1.8 : 58.2) : y; this.y = Y; const p = ev({ type: 'try', ref, moves: m, x1: ref ? 101.6 : 102, y1: Y, big: 'Try!', txt: (ref ? this.given(ref) : '') + way + (m.length && R() < .45 ? `${beat(m)} and scores!` : say({ hit: 'tryhit', two: 'tryshort', spread: 'trywide', scoop: 'tryscoop', off: 'tryoff', ret: 'tryhit', wing: 'trywide', rspr: 'trywide' }[k], V())) }); this.addTry(c); return p; }
     if (hit(q.bh)) { const h = this.hitman(L), g = clamp(rnd(-2, 2.5), 1 - this.pos, 97 - this.pos); this.st[1 - s].bh++; this.pos += g; this.y = y; st.m += Math.max(0, g); const p = done(ev({ type: 'run', hit: h, x1: this.pos, y1: y, big: 'Big hit!', txt: say('smash', { ...V(), d: dn(h) }) })); this.maybeHurt(s, c, h, 1); return p; }
     const P = PLAYS[k]; let g = Math.max(.5, rnd(P.lo, P.hi) + q.sh); if (this.pos + g > 97) g = Math.max(.3, 97 - this.pos - rnd(0, 2)); const m = g > 9 && R() < .5 ? this.moves(c, y, 1) : []; this.pos = Math.min(98, this.pos + g); this.y = y; st.m += g; const mm = Math.max(1, Math.floor(g));
+    if (this.pos > 90 && R() < (k === 'spread' ? .02 : .05)) { // over, but they get under it: play-the-ball ten out, and the count goes on
+      const p = ev({ type: 'denied', ref: 'held', moves: m, x1: 101.3, y1: clamp(y, 4, 56), big: 'Held up!', txt: `Held up! ${pick([`They got a hand under it. ${n(c)} can't find the grass.`, `${n(c)} is over the line, but ${dn(L[0])} has his arm under the ball.`])} Play the ball 10 out.` }); this.pos = 90; this.y = clamp(y, 9, 51); this.starts(c, true); return p;
+    }
     const held = !back && k !== 'spread' && k !== 'rspr' && R() < (FWD.includes(c) ? .12 : .06), p = ev({ type: 'run', moves: m, held, x1: this.pos, y1: y, txt: held ? say('held', V(mm)) : this.pos > 90 ? way + say('line', V(mm)) : way + (m.length ? `${beat(m)}. ${mm} metres.` : say(g >= P.x ? 'good' : 'poor', V(mm))) }); done(); if (!held) this.maybeHurt(s, c, L[0]);
     if (held) { const m = this.mk('off'); p.sup = m.c; p.supy = m.y; this.offer(c, m); } return p;
   }
+  given(ref) { return { touch: 'He stayed in! Video ref says try. ', held: 'He got it down! Video ref says try. ', knock: 'Good control, says the video ref. ', ground: 'Downward pressure, says the video ref. ' }[ref]; }
   hitman(L) { const a = L.slice(0, 5).filter(i => FWD.includes(i)), r = i => this.T[1 - this.poss].xiii[i].r; return a.sort((x, y) => r(y) - r(x))[0] ?? L[0]; }
   offer(c, m) {
     const s = this.poss, human = this.hum(s) && !this.autoSet;
@@ -374,13 +382,15 @@ class Match {
       const ok = r < q.good / (1 - q.drop), end = ok ? rnd(81, 93) : rnd(Math.min(pos + 28, 66), Math.min(pos + 46, 78)), y = rnd(8, 52), c = under(y), at = Math.min(end + (ok ? 1 : 5), 95), p = ev({ x1: at, y1: y, catch: 1, up: 1, fc: c, txt: ok ? say('longk', { k: kk }) : say('badk', { k: kk }) }); far.km += end - pos; this.turnover(at, y); this.fielded(c); return p;
     }
     const y = a === 'bomb' ? pick([rnd(6, 16), rnd(44, 54)]) : a === 'chip' ? clamp(this.y + rnd(-10, 10), 6, 54) : rnd(14, 46), cp = a === 'bomb' ? (y < 30 ? [1, 1, 2] : [4, 4, 3]) : [0, 11 - ki, 1, 4, 2, 3].filter(i => i !== this.prev), c = pick(cp.filter(i => !this.marked(i)).length ? cp.filter(i => this.got(i) < 3) .concat(cp.filter(i => this.got(i) < 2)) : cp) ?? cp[0], n = this.nm(s, c);
-    if (r < q.try) { this.y = y; const p = ev({ to: c, x1: 102, y1: y, land: a === 'chip' ? Math.min(pos + 16, 98) : a === 'bomb' ? 97 : 101, try: 1, big: 'Try!', txt: a === 'bomb' ? say('bombtry', { n, k: kk, D: this.T[o].name }) : a === 'chip' ? `Chip, chase, and ${n} gathers it on the fly! Try!` : say('grubtry', { n, k: kk }) }); this.addTry(c); return p; }
+    if (r < q.try) { this.y = y; const ref = R() < .35 ? 'ground' : null, p = ev({ to: c, ref, x1: 102, y1: y, land: a === 'chip' ? Math.min(pos + 16, 98) : a === 'bomb' ? 97 : 101, try: 1, big: 'Try!', txt: (ref ? this.given(ref) : '') + (a === 'bomb' ? say('bombtry', { n, k: kk, D: this.T[o].name }) : a === 'chip' ? `Chip, chase, and ${n} gathers it on the fly! Try!` : say('grubtry', { n, k: kk })) }); this.addTry(c); return p; }
     if (r < q.try + q.keep) {
       if (a === 'bomb' && r >= q.try + q.keep - q.drop) return spill(Math.min(Math.max(pos + 10, 88), 90), y, under(y));
       if (a === 'grubber') { const p = ev({ x1: 103, y1: y, catch: 1, txt: `${this.nm(o, 0)} is trapped in-goal. Goal-line drop-out!`, trap: 1 }); this.state = 'dropout'; this.prevOK = false; this.prev = null; return p; }
       const to = Math.min(pos + (a === 'chip' ? rnd(14, 26) : 18), 96); const p = ev({ to: c, keep: 1, x1: to, y1: y, land: Math.max(pos + 8, to - 5), txt: a === 'chip' ? `${n} regathers the chip!` : `${n} wins it back in the air. Tackle count keeps running.` }); this.pos = to; this.y = y; keep(c); if (this.tk >= 6) this.tk = 0; if (!this.tk) p.txt = p.txt.replace(' Tackle count keeps running.', ' Fresh set.'); return p;
     }
-    if (a !== 'chip' && pos > 80 && R() < .3) { const p = ev({ x1: 103, y1: y, catch: 1, txt: a === 'bomb' ? `${this.nm(o, 0)} takes it on the full in-goal. Tap on the 20.` : `${kk} puts too much on it and it runs dead. Tap on the 20.`, dead: a !== 'bomb' }); this.turnover(80, 30); this.state = 'tap20'; return p; }
+    if (a !== 'chip' && pos > 80 && R() < .3) {
+      if (R() < .55) { const p = ev({ to: c, ref: 'ground', deny: 1, x1: 102, y1: y, land: a === 'bomb' ? 97 : 101, big: 'No try!', txt: `No try! ${pick([`${n} can't get any pressure on it before it bounces away.`, `The ball squirts out from under ${n}.`])} Tap on the 20.` }); this.turnover(80, 30); this.state = 'tap20'; return p; }
+      const p = ev({ x1: 103, y1: y, catch: 1, txt: a === 'bomb' ? `${this.nm(o, 0)} takes it on the full in-goal. Tap on the 20.` : `${kk} puts too much on it and it runs dead. Tap on the 20.`, dead: a !== 'bomb' }); this.turnover(80, 30); this.state = 'tap20'; return p; }
     const to = a === 'chip' ? Math.min(pos + 14, 92) : a === 'bomb' ? Math.max(pos + 12, 92) : 95, fc = under(y), p = ev({ x1: Math.min(to, 95), y1: y, catch: 1, up: 1, fc, txt: pre + say(a === 'grubber' ? 'tidy' : 'safe', { n: this.nm(o, fc) }) }); this.turnover(Math.min(to, 95), y); this.fielded(fc); return p;
   }
   run() { let n = 0; while (!this.over && n++ < 1500) { const p = this.step(); if (p && p.type === 'choice') this.step(p.o[0].k); } return this; }
