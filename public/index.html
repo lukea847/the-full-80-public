@@ -137,13 +137,14 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:right;
 #call .on{background:var(--ink)!important;color:#fff;opacity:1!important}#call .on .top{color:#8ee08a}#call .ft{flex-wrap:nowrap}#call .ft button{font-size:14px;min-height:44px;flex:none}
 @media(min-width:800px){#call .o{grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-template-columns:repeat(3,minmax(0,1fr))}#call.tall{min-height:270px}#cv{height:clamp(320px,47vh,540px)!important}}
 @media(max-width:799px){#cv{height:clamp(270px,40vh,440px)!important}}
+#tmb{position:absolute;right:10px;bottom:10px;z-index:3;min-height:44px;padding:8px 16px;font-size:16px}#match:has(#mg:not([hidden])) #tmb,#match:has(#ht:not([hidden])) #tmb,#match:has(#ft:not([hidden])) #tmb,#match:has(#rep:not([hidden])) #tmb{display:none}#mg.ov{position:fixed;left:0;right:0;bottom:0;z-index:20;overflow:auto;background:var(--sky,#8fd4ec);padding:12px 16px 30px;border-top:2.5px solid var(--ink)}#mg.ov .card>.row:first-child{position:sticky;top:-12px;z-index:2;background:var(--cream);padding:8px 0}#mg.ov #mgx.now{background:#e8432e;color:#fff}
 #live{padding:12px 16px 30px}#live .seg button{font-size:15px}#spd{gap:7px}#spd button{padding:8px 10px;font-size:15px}
 .st{display:grid;grid-template-columns:58px 1fr 58px;gap:4px 10px;text-align:center;font-size:15px}.st b{font-size:17px}.pb{display:flex;height:12px;border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin:2px 0 4px}.pb u{display:block;height:100%}
 figure{margin:0 0 14px}figure img{display:block;width:100%;border:2.5px solid var(--ink);border-radius:10px}figcaption{font-size:14px;margin-top:5px}.paper figure img{border-radius:0}
 </style>
 <section id="match" hidden>
   <div class="tv"><div class="bug"><div id="ta"></div><div id="tsc"></div><div id="tb"></div><div class="tm"><small id="per"></small><b id="clk"></b></div><div id="tkc" hidden></div></div>
-  <canvas id="cv" role="img" aria-label="Cartoon match"></canvas></div>
+  <canvas id="cv" role="img" aria-label="Cartoon match"></canvas><button id="tmb">Team</button></div>
   <div id="say" aria-live="polite"></div>
   <div id="subn"></div><div id="call" hidden></div>
   <div id="live"><div class="row" id="spd" style="margin-bottom:12px"></div><div id="ctlw" style="margin-bottom:12px"><h3 style="font-size:18px;margin-bottom:6px">You call</h3><div class="seg" id="ctl"></div><h3 style="font-size:18px;margin:12px 0 6px">Camera</h3><div class="seg" id="camseg"></div></div><div id="rep" hidden></div><div id="ltac" class="two"></div><div id="mg" hidden></div><div id="ht" hidden></div><div id="ft" hidden></div></div>

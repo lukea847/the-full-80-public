@@ -97,10 +97,11 @@ class Match {
     this.wait = () => this.injury(hs, i, p, inj);
   }
   injury(hs, i, p, inj) {
+    i = this.T[hs].xiii.indexOf(p); if (i < 0) { this.hurtL.push({ s: hs, n: p.n, r: p.b, w: inj.w, hia: inj.hia, cat: inj.cat, wk: inj.hia ? (inj.cat === 2 ? 0 : 1) : inj.wk }); p.out = 'Out'; return this.next(); } // already off
     const n = surname(p.n), T = this.T[hs], hia = inj.hia, x = { s: hs, n: p.n, r: p.b, w: inj.w, hia, cat: inj.cat, wk: hia ? (inj.cat === 2 ? 0 : 1) : inj.wk }; this.hurtL.push(x); this.tick(.4);
     const txt = hia ? pick([`${n} has taken a head knock. He is up and walking off with the doctor for an HIA.`, `The doctor wants a look at ${n}. He leaves the field for a head injury assessment.`]) : say('hurt', { n, w: inj.w, T: T.name });
-    const list = this.fitBench(hs, i), sub = j => { const on = T.bench[j]; T.xiii[i] = on; T.bench[j] = p; p.out = hia ? 'HIA' : inj.w; on.r = level(on, i); this.notes.push(`${T.name}: ${surname(on.n)} on for ${n}`); if (hia) (this.hiaQ ||= []).push({ s: hs, i, p, on, cat: inj.cat, back: this.clock + 10 }); this.calc(); };
-    if (this.hum(hs)) this.wait = () => { this.wait = j => { sub(+j); return this.next(); }; return { type: 'choice', by: hs, rep: 1, slot: i, off: p.n, inj: x, q: `Replace ${n}`, sub: '', o: list.map(j => ({ k: String(j), n: T.bench[j].n, p: T.bench[j].p, r: Math.round(level(T.bench[j], i)), e: T.bench[j].e, oop: !fits(T.bench[j], i), rows: [] })) }; }; else sub(list[0]);
+    let list = this.fitBench(hs, i); const sub = j => { const on = T.bench[j]; T.xiii[i] = on; T.bench[j] = p; p.out = hia ? 'HIA' : inj.w; on.r = level(on, i); this.notes.push(`${T.name}: ${surname(on.n)} on for ${n}`); if (hia) (this.hiaQ ||= []).push({ s: hs, i, p, on, cat: inj.cat, back: this.clock + 10 }); this.calc(); };
+    if (this.hum(hs)) this.wait = () => { i = T.xiii.indexOf(p); if (i < 0) { p.out = 'Out'; return this.next(); } list = this.fitBench(hs, i); if (!list.length) return this.next(); this.wait = j => { sub(+j); return this.next(); }; return { type: 'choice', by: hs, rep: 1, slot: i, off: p.n, inj: x, q: `Replace ${n}`, sub: '', o: list.map(j => ({ k: String(j), n: T.bench[j].n, p: T.bench[j].p, r: Math.round(level(T.bench[j], i)), e: T.bench[j].e, oop: !fits(T.bench[j], i), rows: [] })) }; }; else sub(list[0]);
     return { type: 'injury', side: this.poss, hs, who: i, x0: this.pos, y0: this.y, hia, txt };
   }
   // ten minutes of game time later: category 2 comes back on, category 1 is finished for the night
