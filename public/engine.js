@@ -18,7 +18,7 @@ const edge = (att, def) => BEATS[def] === att ? -3 : LOSES[def] === att ? 3 : 0;
 // A player's level right now: own rating, less 5 out of position, less tiredness
 const fits = (p, i) => i > 12 || p.p.includes(SLOTS[i]), PACK = ['PR', 'HK', 'SR', 'LK'],
   // out of position costs 5, or 10 for a forward in the backs or a back in the pack
-  misfit = (p, i) => fits(p, i) ? 0 : p.p.some(x => PACK.includes(x)) === PACK.includes(SLOTS[i]) ? 5 : 10, level = (p, i) => (p.b ?? p.r) - misfit(p, i) - (100 - (p.e ?? 100)) * .06;
+  misfit = (p, i) => fits(p, i) ? 0 : p.p.some(x => PACK.includes(x)) === PACK.includes(SLOTS[i]) ? 5 : 10, level = (p, i) => p.gone ? 62 : (p.b ?? p.r) - misfit(p, i) - (100 - (p.e ?? 100)) * .06;
 function units(xiii) {
   const r = i => xiii[i].r + (xiii[i].c ? 4 : 0), u = a => avg(a.map(r));
   return { spine: u([0, 5, 6, 8]), middle: u([7, 9, 12]), edge: u([1, 2, 3, 4, 10, 11]), all: u([...Array(13).keys()]) };
@@ -38,7 +38,7 @@ function legends(club, taken = []) {
   for (const e of [0, 1, 2]) for (const p of SQUADS[club + e] || []) { if (taken.includes(p.n)) continue; const o = best[p.n]; if (!o) best[p.n] = { ...p, p: [...p.p] }; else { o.p = [...new Set([...o.p, ...p.p])]; o.k = Math.max(o.k, p.k); if (p.r > o.r) { o.r = p.r; o.from = p.from; } } }
   return legendCache[key] = pickSide(Object.values(best), p => p.r, 5);
 }
-const kickerOf = xi => { const f = xi.findIndex(p => p.kk); return f >= 0 ? f : xi.reduce((b, p, i) => p.k > (xi[b].k || 0) ? i : b, 6); };
+const kickerOf = xi => { const f = xi.findIndex(p => p.kk && !p.gone); return f >= 0 ? f : xi.reduce((b, p, i) => !p.gone && p.k > (xi[b].k || 0) ? i : b, 6); };
 
 const mmss = c => `${Math.floor(c + 1e-6)}:${String(Math.floor((c + 1e-6) % 1 * 60)).padStart(2, '0')}`;
 const pc = p => `${p < .01 && p > 0 ? '<1' : Math.round(p * 100)}%`, gauss = () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(6.283 * R());
@@ -56,8 +56,16 @@ const PLAYS = {
   rspr: { t: 'Spread it wide', cls: 'wide', lo: 2, hi: 21, x: 15, e: .07, b: .068, tr: .15, bh: .02 }
 };
 // Where the 10-man defensive line stands across the field. 8 and 12 are the markers, 0 is the fullback.
+// cards: chance per penalty of a send-off or a bin, and of a professional foul after a line break
+const FOUL = { red: .0034, bin: .062, brk: .026 };
+const WHY = {
+  bin: [['a high shot', 'High shot from {d}! The ref is not happy.'], ['a hip drop tackle', 'Hip drop from {d}. They are looking at this one.'], ['a dangerous lift', '{d} has lifted him past the horizontal!'], ['repeated infringements', 'That is one too many. The ref is calling {d} over.'], ['a late hit', '{d} gets him late, well after the ball had gone.']],
+  brk: [['a professional foul', ''], ['holding down after the break', '']],
+  red: [['a shoulder to the head', 'Oh no. {d} has caught him flush in the head with the shoulder.'], ['a swinging arm', '{d} swings an arm and gets him high. This looks bad.'], ['a spear tackle', '{d} has dumped him on his head! That is as bad as it gets.']]
+};
 const DEFY = { 1: 4, 2: 12, 6: 18, 10: 23, 7: 28, 9: 33, 11: 38, 5: 43, 3: 48, 4: 56 };
 const lanes = (y, y0) => Object.keys(DEFY).map(Number).sort((a, b) => Math.abs(DEFY[a] + (y0 - DEFY[a]) * .12 - y) - Math.abs(DEFY[b] + (y0 - DEFY[b]) * .12 - y));
+const MAN = 5; // what an extra man is worth
 const FORM = 1.1; // how much a side's level moves from game to game
 const FWD = [7, 9, 10, 11, 12, 8];
 
@@ -72,7 +80,7 @@ class Match {
   // vs: two human coaches. Each phone puts its own side first; mir marks the phone that is flipped, so coin tosses agree.
   constructor(a, b, coach, vs) {
     this.vs = !!vs; this.mir = vs?.mir ? 1 : 0;
-    this.T = [a, b].map(t => { const mk = o => (p, i) => ({ ...p, no: i + o, b: p.r + (t.boost || 0) - (100 - (t.fit?.[p.n] ?? 100)) * .08, e: 100, min: 0, c: t.cap === p.n, kk: t.kicker === p.n }); return { ...t, xiii: t.xiii.map(mk(1)), bench: (t.bench || []).map(mk(14)), ic: 0, last: -9 }; }); this.notes = []; this.wx = 'fine'; this.hurtL = []; this.low = [0, 0]; this.maxDef = [0, 0]; this.ht = null; this.lastPts = 0; this.coach = !!coach; this.ctl = 'every'; this.hist = [[], []]; this.form = [gauss() * FORM, gauss() * FORM]; if (this.mir) this.form.reverse(); this.score = [0, 0]; this.clock = 0; this.half = 1; this.tries = [{}, {}]; this.gk = [{}, {}]; this.fgs = [[], []];
+    this.T = [a, b].map(t => { const mk = o => (p, i) => ({ ...p, no: i + o, b: p.r + (t.boost || 0) - (100 - (t.fit?.[p.n] ?? 100)) * .08, e: 100, min: 0, c: t.cap === p.n, kk: t.kicker === p.n }); return { ...t, xiii: t.xiii.map(mk(1)), bench: (t.bench || []).map(mk(14)), ic: 0, last: -9 }; }); this.notes = []; this.wx = 'fine'; this.hurtL = []; this.cards = []; this.binQ = []; this.low = [0, 0]; this.maxDef = [0, 0]; this.ht = null; this.lastPts = 0; this.coach = !!coach; this.ctl = 'every'; this.hist = [[], []]; this.form = [gauss() * FORM, gauss() * FORM]; if (this.mir) this.form.reverse(); this.score = [0, 0]; this.clock = 0; this.half = 1; this.tries = [{}, {}]; this.gk = [{}, {}]; this.fgs = [[], []];
     this.st = [0, 1].map(() => ({ sets: 0, done: 0, m: 0, err: 0, lb: 0, bh: 0, t: 0, g: 0, ga: 0, pt: 0, terr: 0, tk: 0, mt: 0, of: 0, km: 0, pen: 0, cs: 0, fd: 0 }));
     this.asks = 0; this.y = 30; this.state = 'out'; this.poss = this.toss(); this.first = this.poss; this.upkeep();
   }
@@ -83,12 +91,35 @@ class Match {
     if (this.sim) return; // odds are worked out on a copy that must not tire anyone
     const dt = this.clock - (this.lc || 0); this.lc = this.clock;
     this.T.forEach((t, s) => {
-      t.xiii.forEach((p, i) => { p.e = Math.max(30, p.e - dt * (FWD.includes(i) ? 1.05 : .42) * WXE[this.wx].tire); p.min += dt; p.r = level(p, i); }); t.bench.forEach(p => p.e = Math.min(100, p.e + dt * .6));
+      t.xiii.forEach((p, i) => { if (p.gone) { p.e = Math.min(100, p.e + dt * .6); return; } p.e = Math.max(30, p.e - dt * (FWD.includes(i) ? 1.05 : .42) * WXE[this.wx].tire); p.min += dt; p.r = level(p, i); }); t.bench.forEach(p => p.e = Math.min(100, p.e + dt * .6));
       if (t.asub === false || t.ic >= 8 || this.clock - t.last < 3) return;
-      let best = null; t.xiii.forEach((p, i) => { if (p.e > (FWD.includes(i) ? 68 : 60)) return; t.bench.forEach((q, j) => { if (q.out) return; const g = level(q, i) - p.r; if (fits(q, i) && g > .3 && (!best || g > best.g)) best = { g, i, j }; }); }); if (best) this.swap(s, best.i, best.j);
+      let best = null; t.xiii.forEach((p, i) => { if (p.gone || p.e > (FWD.includes(i) ? 68 : 60)) return; t.bench.forEach((q, j) => { if (q.out) return; const g = level(q, i) - p.r; if (fits(q, i) && g > .3 && (!best || g > best.g)) best = { g, i, j }; }); }); if (best) this.swap(s, best.i, best.j);
     }); this.calc();
   }
-  swap(s, i, j) { const t = this.T[s]; if (t.ic >= 8 || t.bench[j]?.out || !t.bench[j]) return false; const off = t.xiii[i], on = t.bench[j]; t.xiii[i] = on; t.bench[j] = off; on.r = level(on, i); t.ic++; t.last = this.clock; this.notes.push(`${t.name}: ${surname(on.n)} on for ${surname(off.n)}`); return true; }
+  swap(s, i, j) { const t = this.T[s]; if (t.ic >= 8 || t.bench[j]?.out || !t.bench[j] || t.xiii[i].gone) return false; const off = t.xiii[i], on = t.bench[j]; t.xiii[i] = on; t.bench[j] = off; on.r = level(on, i); t.ic++; t.last = this.clock; this.notes.push(`${t.name}: ${surname(on.n)} on for ${surname(off.n)}`); return true; }
+  // two men on the field change places. Nobody can move a man who is in the bin.
+  flip(s, i, j) { const x = this.T[s].xiii; if (x[i].gone || x[j].gone) return false; [x[i], x[j]] = [x[j], x[i]]; return true; }
+  gone(s, i) { return !!this.T[s].xiii[i].gone; }
+  // ---- cards. About one game in four has a sin bin; about three players a season are sent off across the whole comp.
+  foul(s, L, brk) {
+    if (this.sim || (this.T[s].dn || 0) > 1) return null; const q = R(), red = !brk && q < FOUL.red; if (!red && q > (brk ? FOUL.brk : FOUL.bin)) return null;
+    const i = brk ? pick([0, ...L.slice(0, 3)]) : pick(L.slice(0, 3)), [why, lead] = pick(red ? WHY.red : brk ? WHY.brk : WHY.bin); return { s, i, n: this.T[s].xiii[i].n, red, why, lead: lead.replace('{d}', this.nm(s, i)) };
+  }
+  // he walks, and the side reshuffles: a second-rower covers his spot unless the bench has someone much better
+  card(f) {
+    const T = this.T[f.s], at = T.xiii.findIndex(p => p.n === f.n), i = at < 0 ? f.i : at; if (at < 0) { const b = T.bench.findIndex(p => p.n === f.n); if (b >= 0) [T.xiii[i], T.bench[b]] = [T.bench[b], T.xiii[i]]; } // no hiding him on the bench
+    const p = T.xiii[i], n = surname(p.n), H = [10, 11].includes(i) ? i : [11, 10].filter(h => !T.xiii[h].gone).sort((a, b) => level(T.xiii[b], i) - level(T.xiii[a], i))[0], cov = H === i ? null : T.xiii[H];
+    if (cov) { T.xiii[i] = cov; T.xiii[H] = p; cov.r = level(cov, i); } p.gone = f.red ? 2 : 1; p.r = level(p, H); T.dn = (T.dn || 0) + 1; const men = 13 - T.dn;
+    this.cards.push({ s: f.s, n: p.n, red: f.red ? 1 : 0, why: f.why, at: Math.max(1, Math.ceil(this.clock)) });
+    if (f.red) { this.hurtL.push({ s: f.s, n: p.n, r: p.b, w: f.why, wk: Math.round(rnd(2, 5)), sus: 1 }); p.out = 'Sent off'; } else this.binQ.push({ s: f.s, n: p.n, i, back: this.clock + 10 });
+    if (cov && T.asub !== false) { const j = this.fitBench(f.s, i)[0]; if (j != null && level(T.bench[j], i) > cov.r + 3) this.swap(f.s, i, j); } this.calc();
+    return { type: 'card', side: this.poss, hs: f.s, who: i, hole: H, red: f.red ? 1 : 0, off: { n: p.n, no: p.no }, cov: cov && { n: cov.n, no: cov.no }, x0: this.pos, y0: this.y, txt: f.red ? `${n} is SENT OFF for ${f.why}! ${T.name} play on with ${men} men to the end.` : `${n} is in the sin bin for ${f.why}. ${T.name} are down to ${men} men for ten minutes.` };
+  }
+  binBack() {
+    const q = this.binQ.shift(), T = this.T[q.s], x = T.xiii, H = x.findIndex(p => p.n === q.n), p = x[H]; p.gone = 0; T.dn--; let i = H; p.r = level(p, H);
+    if (q.i !== H && !x[q.i].gone && level(p, q.i) + level(x[q.i], H) > p.r + x[q.i].r - .01) { i = q.i; [x[i], x[H]] = [x[H], x[i]]; x[H].r = level(x[H], H); p.r = level(p, i); } this.calc();
+    return { type: 'binback', side: this.poss, hs: q.s, who: i, hole: H, on: 1, big: `Back to ${13 - T.dn}`, txt: `${surname(p.n)} has done his ten minutes. ${T.name} are back to ${13 - T.dn} men.` };
+  }
   // ---- injuries. Head knocks are the most common, and three in four are cleared to play on.
   fitBench(s, i) { const t = this.T[s]; return t.bench.map((q, j) => [j, level(q, i)]).filter(([j]) => !t.bench[j].out).sort((a, b) => b[1] - a[1]).map(x => x[0]); }
   maybeHurt(s, c, tk, smash) {
@@ -101,13 +132,13 @@ class Match {
     const n = surname(p.n), T = this.T[hs], hia = inj.hia, x = { s: hs, n: p.n, r: p.b, w: inj.w, hia, cat: inj.cat, wk: hia ? (inj.cat === 2 ? 0 : 1) : inj.wk }; this.hurtL.push(x); this.tick(.4);
     const txt = hia ? pick([`${n} has taken a head knock. He is up and walking off with the doctor for an HIA.`, `The doctor wants a look at ${n}. He leaves the field for a head injury assessment.`]) : say('hurt', { n, w: inj.w, T: T.name });
     let list = this.fitBench(hs, i); const sub = j => { const on = T.bench[j]; T.xiii[i] = on; T.bench[j] = p; p.out = hia ? 'HIA' : inj.w; on.r = level(on, i); this.notes.push(`${T.name}: ${surname(on.n)} on for ${n}`); if (hia) (this.hiaQ ||= []).push({ s: hs, i, p, on, cat: inj.cat, back: this.clock + 10 }); this.calc(); };
-    if (this.hum(hs)) this.wait = () => { i = T.xiii.indexOf(p); if (i < 0) { p.out = 'Out'; return this.next(); } list = this.fitBench(hs, i); if (!list.length) return this.next(); this.wait = j => { sub(+j); return this.next(); }; return { type: 'choice', by: hs, rep: 1, slot: i, off: p.n, inj: x, q: `Replace ${n}`, sub: '', o: list.map(j => ({ k: String(j), n: T.bench[j].n, p: T.bench[j].p, r: Math.round(level(T.bench[j], i)), e: T.bench[j].e, oop: !fits(T.bench[j], i), rows: [] })) }; }; else sub(list[0]);
+    if (this.hum(hs)) this.wait = () => { i = T.xiii.indexOf(p); if (i < 0) { p.out = 'Out'; return this.next(); } list = this.fitBench(hs, i); if (!list.length) return this.next(); const men = list.map(j => T.bench[j]); this.wait = j => { const on = T.bench.indexOf(men[list.indexOf(+j)] || men[0]); i = T.xiii.indexOf(p); if (i < 0) p.out = 'Out'; else sub(on >= 0 ? on : this.fitBench(hs, i)[0]); return this.next(); }; return { type: 'choice', by: hs, rep: 1, slot: i, off: p.n, inj: x, q: `Replace ${n}`, sub: '', o: list.map(j => ({ k: String(j), n: T.bench[j].n, p: T.bench[j].p, r: Math.round(level(T.bench[j], i)), e: T.bench[j].e, oop: !fits(T.bench[j], i), rows: [] })) }; }; else sub(list[0]);
     return { type: 'injury', side: this.poss, hs, who: i, off: { n: p.n, no: p.no }, x0: this.pos, y0: this.y, hia, txt };
   }
   // ten minutes of game time later: category 2 comes back on, category 1 is finished for the night
   hiaBack() {
     const q = this.hiaQ.shift(), T = this.T[q.s], n = surname(q.p.n), ok = q.cat === 2, base = { type: 'hiares', side: this.poss, hs: q.s, ok, who: q.i }; if (!ok) { q.p.out = 'Out'; return { ...base, big: 'Category 1', txt: `HIA result: category 1. ${n} takes no further part and stands down for 11 days.` }; }
-    q.p.out = null; const j = T.bench.indexOf(q.p), on = T.xiii[q.i] === q.on; if (on && j >= 0) { T.xiii[q.i] = q.p; T.bench[j] = q.on; q.p.r = level(q.p, q.i); this.calc(); }
+    q.p.out = null; const j = T.bench.indexOf(q.p), on = T.xiii[q.i] === q.on && !q.on.gone; if (on && j >= 0) { T.xiii[q.i] = q.p; T.bench[j] = q.on; q.p.r = level(q.p, q.i); this.calc(); }
     return { ...base, on, big: 'Passed his HIA', txt: on ? `HIA result: category 2. ${n} has passed his tests and is back on for ${surname(q.on.n)}.` : `HIA result: category 2. ${n} has passed his tests and is available on the bench.` };
   }
   track() { const d = this.score[0] - this.score[1]; this.maxDef[0] = Math.max(this.maxDef[0], -d); this.maxDef[1] = Math.max(this.maxDef[1], d); const sg = Math.sign(d); if (sg !== this.sg) { this.sg = sg; this.lastPts = this.clock; } }
@@ -115,7 +146,7 @@ class Match {
     const a = this.T[s], d = this.T[1 - s], u = this.U[s], v = this.U[1 - s], w = { middle: 'middle', wide: 'edge', spine: 'spine' }[cls || a.tac.att];
     const A = u[w] * .55 + u.all * .45, D = v.all * .6 + v.middle * .4;
     const gap = this.score[1 - s] - this.score[s], calm = this.maxDef[s] >= 17 && gap < (this.maxDef[s] > 22 ? 19 : 13) ? (this.maxDef[s] > 22 ? 13 : (this.maxDef[s] - 14) * .6) : 0;
-    return -calm * .8 + clamp((this.form[s] - this.form[1 - s]) + (A - D - (this.vs ? 0 : s ? -1 : 1) * (this.coach && this.ctl === 'every' ? 1.6 : .8)) * .85 + edge(cls || a.tac.att, d.tac.def), -13, 13);
+    return -calm * .8 + ((d.dn || 0) - (a.dn || 0)) * MAN + clamp((this.form[s] - this.form[1 - s]) + (A - D - (this.vs ? 0 : s ? -1 : 1) * (this.coach && this.ctl === 'every' ? 1.6 : .8)) * .85 + edge(cls || a.tac.att, d.tac.def), -13, 13);
   }
   nm(s, i) { return surname(this.T[s].xiii[i].n); }
   tick(m) { this.clock += m; const q = this.st[this.poss]; q.pt += m; if (this.pos > 50) q.terr += m; }
@@ -139,7 +170,7 @@ class Match {
   step(ans) {
     const c0 = this.clock, h0 = this.half, p = this.next(ans); if (!this.sim) this.track(); if (p) { p.c0 = p.type === 'half' || p.type === 'full' ? this.lim2(h0) : c0; p.c1 = Math.max(p.c0, this.clock);
       // sir 1: the siren sounds on this one. sir 2: it has already gone. A play that runs the clock out but leaves the ball live ends right on time, and the siren comes next.
-      if (this.sir) { p.sir ??= this.sir; this.sir = 2; } else if (!this.gp && h0 === this.half && this.clock >= this.lim && !['choice', 'injury'].includes(p.type)) { if (this.state === 'live' && !this.ext && p.c0 < this.lim) p.c1 = this.lim; else { p.sir = 1; this.sir = 2; if (p.c0 < this.lim) p.c1 = Math.max(p.c1, this.lim + (this.lim - p.c0) * .7); } }
+      if (this.sir) { p.sir ??= this.sir; this.sir = 2; } else if (!this.gp && h0 === this.half && this.clock >= this.lim && !['choice', 'injury', 'card', 'binback'].includes(p.type)) { if (this.state === 'live' && !this.ext && p.c0 < this.lim) p.c1 = this.lim; else { p.sir = 1; this.sir = 2; if (p.c0 < this.lim) p.c1 = Math.max(p.c1, this.lim + (this.lim - p.c0) * .7); } }
       p.fl = h0 === 2; p.h = h0; if (p.type === 'choice' && !p.rep && !p.live && !['kickoff', 'dropout', 'drop20'].includes(this.state)) p.at = { side: this.poss, x: this.pos, y: this.y, fs: !!this.fs, kr: this.kr, ptb: this.prevOK && !this.tap ? this.lastC : null, fl: h0 === 2 }; } return p; }
   lim2(h) { return this.gp ? this.clock : h === 1 ? 40 : 80; }
   next(ans) {
@@ -164,6 +195,7 @@ class Match {
       this.gp = true; this.state = 'kickoff'; this.poss = this.toss(); return { type: 'gp', big: 'Golden point', txt: `All square after 80. ${this.T[this.poss].name} will receive. Next score wins it.` };
     }
     if (this.hiaQ?.length && !this.sim && this.clock >= this.hiaQ[0].back && !this.sir && this.state === 'live' && !this.fs && !this.tap && this.kr == null) return this.hiaBack();
+    if (this.binQ?.length && !this.sim && this.clock >= this.binQ[0].back && !this.sir && this.state === 'live' && !this.fs && !this.tap && this.kr == null) return this.binBack();
     if (this.state === 'scrum') return this.scrum();
     if (this.state === 'tap20') { this.state = 'live'; this.pos = 20; this.y = 30; this.tk = -1; this.prev = null; this.prevOK = false; this.tap = true; return { type: 'mark', side: this.poss, x0: 20, x1: 20, y1: 30, txt: `${this.T[this.poss].name} restart with a tap on the 20. Seven tackles.` }; }
     if (['kickoff', 'dropout', 'drop20'].includes(this.state)) return this.restart(this.state);
@@ -183,11 +215,11 @@ class Match {
       return ev({ via: hf, who: pr, cx: Math.max(5, end - rnd(9, 14)), x1: end, txt: say('kret', { p: this.nm(s, hf), n: this.nm(s, pr), m: this.whereTo() }) });
     }
     let r = R(); const land = 100 - base - rnd(10.5, 14); this.tick(.3);
-    if ((r -= q.win) < 0) { const w = pick([1, 2, 3, 4, 10, 11]); this.newSet(K, 100 - land, y); this.starts(w); this.tk = 1; return ev({ won: 1, who: w, cx: land, x1: land, txt: `Short ${kind === 'kickoff' ? 'kick-off' : 'drop-out'}, and ${this.nm(K, w)} wins it back!`, big: 'Won it back!' }); }
+    if ((r -= q.win) < 0) { const w = pick([1, 2, 3, 4, 10, 11].filter(i => !this.gone(K, i))); this.newSet(K, 100 - land, y); this.starts(w); this.tk = 1; return ev({ won: 1, who: w, cx: land, x1: land, txt: `Short ${kind === 'kickoff' ? 'kick-off' : 'drop-out'}, and ${this.nm(K, w)} wins it back!`, big: 'Won it back!' }); }
     if ((r -= q.pen) < 0) { // out on the full or under 10 m: a play-the-ball 10 m from the line of the kick and 10 m in from touch
       const full = R() < .5, x = full ? land : 100 - base - rnd(6, 8.6), p = ev({ bad: full ? 1 : 2, who: 0, cx: x, x1: x, big: full ? 'Out on the full!' : 'Not 10!', txt: `${nk} ${full ? 'puts it out on the full' : 'does not get it 10 metres'}. Play-the-ball to ${this.T[s].name}, 10 metres from where it was kicked.` });
       this.newSet(s, 90 - base, y < 30 ? 10 : 50); this.starts(pick([7, 9, 12]), true); return p; }
-    const w = pick([1, 2, 4, 10, 11, 7]); this.newSet(s, land, y); this.starts(w); this.tk = 1; return ev({ who: w, cx: land, x1: land, txt: `They go short, but ${this.nm(s, w)} is up to the task.` });
+    const w = pick([1, 2, 4, 10, 11, 7].filter(i => !this.gone(s, i))); this.newSet(s, land, y); this.starts(w); this.tk = 1; return ev({ who: w, cx: land, x1: land, txt: `They go short, but ${this.nm(s, w)} is up to the task.` });
   }
   scrum() { // Law 12: at least 20 m in from touch and 10 m off the goal line, and the next tackle is a zero tackle
     const steal = R() < .002; if (steal) this.turnover(this.pos, this.y); this.state = 'live'; const s = this.poss; this.pos = clamp(this.pos, 10, 90); this.y = clamp(this.y, 18, 42); this.tick(.25); this.fs = true; this.tk = -1; this.prevOK = false; this.prev = null;
@@ -231,7 +263,7 @@ class Match {
   // choose the runners and the shape for a play. A man on a hat-trick gets extra attention.
   mk(k) { let o; for (let t = 0; t < 7; t++) { o = this.mk1(k); if (!this.marked(o.c)) break; } return o; }
   mk1(k) {
-    const pv = this.prev, y0 = this.y, fs = this.fs, dh = fs ? 6 : pv === 8 ? 12 : 8, ok = a => a.filter(i => i !== pv && i !== dh), o = { k, dh, ch: [] };
+    const pv = this.prev, y0 = this.y, fs = this.fs, dh = fs ? 6 : pv === 8 ? 12 : 8, ok = a => a.filter(i => i !== pv && i !== dh && !this.gone(this.poss, i)), o = { k, dh, ch: [] };
     let dir = y0 < 22 ? 1 : y0 > 38 ? -1 : R() < .5 ? -1 : 1; const half = fs ? 5 : dir < 0 ? 6 : 5, other = fs ? 0 : 11 - half, lead = pv === half ? other : half, sr = dir < 0 ? 10 : 11, ce = dir < 0 ? 2 : 3, wg = dir < 0 ? 1 : 4;
     if (k === 'hit') { o.c = pick(fs ? [2, 3, 2, 3, 0] : ok([7, 9, 7, 9, 12, 10, 11])); dir = R() < .5 ? -1 : 1; o.y = y0 + dir * rnd(3, 7); o.say = `${this.nm(this.poss, o.c)} one-out`; }
     if (k === 'scoop') { o.c = dh; o.y = y0 + (R() < .5 ? -1 : 1) * (fs ? rnd(8, 12) : rnd(3, 8)); o.say = fs ? `${this.nm(this.poss, dh)} goes himself` : `${this.nm(this.poss, dh)} from the ruck`; }
@@ -246,7 +278,7 @@ class Match {
       else if (k === 'wing') { const w = c === 0 ? (Math.abs(y0 - 30) < 6 ? pick([1, 4]) : near) : 0; o.c = w; o.y = c === 0 ? (w === 1 ? rnd(4, 11) : rnd(49, 56)) : y0 + s * rnd(9, 14); if (Math.abs(o.y - y0) < 7) o.y = y0 + s * rnd(8, 12); o.say = `Give it to ${this.nm(this.poss, w)}`; }
       else { o.c = R() < .6 ? far : far === 1 ? 2 : 3; o.ch = [s > 0 ? 5 : 6]; o.y = s > 0 ? rnd(44, 55) : rnd(5, 16); o.say = `Through the hands to ${this.nm(this.poss, o.c)}`; }
     }
-    if (k === 'off') { o.from = pv; o.dh = pv; o.c = pick([10, 11, 6, 5, 0, 12].filter(i => i !== pv)); o.y = y0 + (R() < .5 ? -1 : 1) * rnd(3, 8); }
+    if (k === 'off') { o.from = pv; o.dh = pv; o.c = pick([10, 11, 6, 5, 0, 12].filter(i => i !== pv && !this.gone(this.poss, i))); o.y = y0 + (R() < .5 ? -1 : 1) * rnd(3, 8); }
     if (o.y < 4 || o.y > 56) o.y = clamp(2 * y0 - o.y, 4, 56); return o;
   }
   odds(o) {
@@ -299,8 +331,9 @@ class Match {
   get count() { return clamp(this.tk - 1, 0, 5); }
   whereTo() { return this.pos > 50 ? `${Math.round(100 - this.pos)} metres out` : `the ${Math.round(this.pos)}`; }
   where() { return Math.abs(this.pos - 50) < 1 ? 'on halfway' : this.pos > 50 ? `${Math.max(1, Math.round(100 - this.pos))} m out` : `on your own ${Math.round(this.pos)}`; }
-  near(y) { const L = lanes(y, this.y); return this.fs ? L.filter(i => i < 7) : L; } // forwards are still bound in the scrum
-  moves(c, y, n, fb) { const L = this.fs ? this.near(y) : lanes(y, this.py), f = i => ({ k: R() < (FWD.includes(c) ? .7 : .28) ? 'fend' : 'step', i }), a = []; for (let j = 0; j < n; j++) a.push(f(L[j])); if (fb) a.push(f(0)); this.st[1 - this.poss].mt += a.length; return a; }
+  lanes(y, y0) { return lanes(y, y0).filter(i => !this.gone(1 - this.poss, i)); }
+  near(y) { const L = this.lanes(y, this.y); return this.fs ? L.filter(i => i < 7) : L; } // forwards are still bound in the scrum
+  moves(c, y, n, fb) { const L = this.fs ? this.near(y) : this.lanes(y, this.py), f = i => ({ k: R() < (FWD.includes(c) ? .7 : .28) ? 'fend' : 'step', i }), a = []; for (let j = 0; j < n; j++) a.push(f(L[j])); if (fb) a.push(f(0)); this.st[1 - this.poss].mt += a.length; return a; }
   review(y, k) { const e = y < 9 || y > 51, q = R(); if (e) return this.pos >= 70 && q < .6 ? 'touch' : null; return this.pos >= 84 && ['hit', 'scoop', 'two', 'off'].includes(k) ? q < .36 ? 'held' : q < .46 ? 'knock' : null : null; }
   doPlay(o) {
     const { k, c } = o, s = this.poss, T = this.T[s], st = this.st[s], q = this.odds(o), n = i => i == null ? '' : this.nm(s, i), dn = i => this.nm(1 - s, i), y = o.y, back = o.k === 'off';
@@ -308,7 +341,7 @@ class Match {
     const V = m => ({ n: n(c), d: dn(L[0]), T: T.name, D: this.T[1 - s].name, m }); const L = this.near(y), ev = x => this.play({ pk: { ret: 'hit', wing: 'two', rspr: 'spread' }[k] || k, shape: o.shape, decoy: o.decoy, dh: o.dh, who: c, chain: o.ch, def: L.slice(0, 4), ptb: this.prevOK ? this.lastC : null, ...x });
     const beat = m => m.length ? m[0].k === 'fend' ? say('fend', { n: n(c), d: dn(m[0].i) }) : say('step', { n: n(c), d: dn(m[0].i) }) : `${n(c)} finds a hole`, way = k === 'spread' ? say(o.shape, { n: n(0) }) + ' ' : back ? say('away') + ' ' : '';
     let r = R(); const hit = p => (r -= p) < 0, was = [this.lastC, this.prevOK], done = p => { this.prev = this.lastC = c; this.prevOK = true; return p; };
-    if (hit(q.pen)) { const p = ev({ type: 'pen', x1: this.pos, y1: this.y, big: 'Penalty', txt: `Penalty to ${T.name}. ${say('pen', V())}` }); this.penalty(this.pos, this.y); return p; }
+    if (hit(q.pen)) { const f = this.foul(1 - s, L), p = ev({ type: 'pen', x1: this.pos, y1: this.y, big: 'Penalty', txt: f ? `${f.lead} Penalty to ${T.name}.` : `Penalty to ${T.name}. ${say('pen', V())}` }); this.penalty(this.pos, this.y); if (f) { const w = this.wait; this.wait = () => { this.wait = w; return this.card(f); }; } return p; }
     if (hit(q.err)) {
       if (this.pos >= 82 && (y < 9 || y > 51 || (k !== 'spread' && k !== 'rspr')) && R() < .6) { // over the line, but
         const edge = y < 9 || y > 51, why = edge ? 'touch' : 'knock', Y = why === 'touch' ? (y < 30 ? .5 : 59.5) : y, p = ev({ type: 'denied', ref: why, x1: why === 'touch' ? 100.4 : 101.6, y1: Y, big: 'No try!', txt: why === 'touch' ? `No try! ${pick([`${dn(L[0])} gets to ${n(c)}, and his foot drags the line before the ball is down.`, `${n(c)}'s boot is on the sideline a split second early. Great chase from ${dn(L[0])}.`])} Scrum, ${this.T[1 - s].name} feed.` : `No try! ${pick([`${dn(L[0])} jolts it loose as ${n(c)} reaches out.`, `It comes free from ${n(c)} in the tackle, right on the line.`])} Scrum, ${this.T[1 - s].name} feed.` }); st.err++; this.turnover(96, clamp(Y, 4, 56)); this.state = 'scrum'; return p;
@@ -318,7 +351,7 @@ class Match {
     }
     this.st[1 - s].tk += R() < .6 ? 3 : 2;
     if (hit(q.long)) { const m = this.moves(c, y, 1, R() < .65); this.y = clamp(y + rnd(-7, 7), 4, 56); st.lb++; st.m += 100 - this.pos; const p = ev({ type: 'try', long: 1, moves: m, x1: 103, y1: this.y, big: 'Try!', txt: way + say('long', { ...V(), b: beat(m) }) }); this.addTry(c); return p; }
-    if (hit(q.brk)) { const m = this.moves(c, y, 1), g = Math.max(Math.min(rnd(22, 62) + q.d, 97 - this.pos), Math.min(16, 97 - this.pos)); this.y = clamp(y + rnd(-7, 7), 4, 56); st.lb++; st.m += g; this.pos += g; return done(ev({ type: 'break', moves: m, x1: this.pos, y1: this.y, txt: way + say('brk', { ...V(Math.floor(g)), b: beat(m) }) })); }
+    if (hit(q.brk)) { const m = this.moves(c, y, 1), g = Math.max(Math.min(rnd(22, 62) + q.d, 97 - this.pos), Math.min(16, 97 - this.pos)); this.y = clamp(y + rnd(-7, 7), 4, 56); st.lb++; st.m += g; this.pos += g; const f = this.pos > 60 && !this.sir ? this.foul(1 - s, L, 1) : null; if (f) this.wait = () => { this.penalty(this.pos, this.y); return this.card(f); }; return done(ev({ type: 'break', moves: m, x1: this.pos, y1: this.y, txt: way + say('brk', { ...V(Math.floor(g)), b: beat(m) }) })); }
     if (hit(q.close)) { const ref = this.review(y, k), m = !ref && R() < .65 ? this.moves(c, y, 1) : [], Y = ref === 'touch' ? (y < 30 ? 2.6 : 57.4) : y; this.y = Y; const p = ev({ type: 'try', ref, moves: m, x1: ref ? 101.6 : 102, y1: Y, big: 'Try!', txt: ref ? this.given(ref) + pick({ touch: [`${n(c)} plants it with ${dn(L[0])} hanging off him.`, `${n(c)} goes airborne, ${dn(L[0])} hits him, and he still gets it down inside the corner post.`, `What a finish from ${n(c)}, his boot millimetres off the line.`], held: [`${n(c)} drags ${dn(L[0])} over the line with him.`, `${n(c)} burrows under ${dn(L[0])} and finds the grass.`], knock: [`${n(c)} stretches out of ${dn(L[0])}'s tackle and hangs on to it.`] }[ref]) : way + (m.length && R() < .45 ? `${beat(m)} and scores!` : say({ hit: 'tryhit', two: 'tryshort', spread: 'trywide', scoop: 'tryscoop', off: 'tryoff', ret: 'tryhit', wing: 'trywide', rspr: 'trywide' }[k], V())) }); this.addTry(c); return p; }
     if (hit(q.bh)) { const h = this.hitman(L), g = clamp(rnd(-2, 2.5), 1 - this.pos, 97 - this.pos); this.st[1 - s].bh++; this.pos += g; this.y = y; st.m += Math.max(0, g); const p = done(ev({ type: 'run', hit: h, x1: this.pos, y1: y, big: 'Big hit!', txt: say('smash', { ...V(), d: dn(h) }) })); this.maybeHurt(s, c, h, 1); return p; }
     const P = PLAYS[k]; let g = Math.max(.5, rnd(P.lo, P.hi) + q.sh); if (this.pos + g > 97) g = Math.max(.3, 97 - this.pos - rnd(0, 2)); const m = g > 9 && R() < .5 ? this.moves(c, y, 1) : []; this.pos = Math.min(98, this.pos + g); this.y = y; st.m += g; const mm = Math.max(1, Math.floor(g));
@@ -368,7 +401,7 @@ class Match {
     const under = y => R() < .55 ? (y < 18 ? 1 : y > 42 ? 4 : 0) : 0; // who gets under it: a winger near his own touchline, otherwise the fullback
     const spill = (at, y, c, extra) => { const p = ev({ x1: at, y1: y, catch: 1, fc: c, drop: 1, big: 'Dropped it!', txt: `${this.nm(o, c)} ${this.wx === 'wind' ? pick(['misjudges it in the wind and spills it', 'loses it as the breeze takes the ball']) : this.wx === 'rain' ? pick(['can’t hold it, it’s like soap', 'drops it cold in the rain']) : 'puts it down under pressure'}! Scrum, ${this.T[s].name} feed.`, ...extra }); this.st[o].err++; this.newSet(s, at, y); this.state = 'scrum'; return p; };
     if (a === 'run') {
-      const m = this.mk('spread'), y = m.y, L = lanes(y, this.y), base = { type: 'run', pk: 'spread', shape: m.shape, decoy: m.decoy, chain: m.ch, who: m.c, def: L.slice(0, 4), kind: null };
+      const m = this.mk('spread'), y = m.y, L = this.lanes(y, this.y), base = { type: 'run', pk: 'spread', shape: m.shape, decoy: m.decoy, chain: m.ch, who: m.c, def: L.slice(0, 4), kind: null };
       if (r < q.try) { this.y = y; const p = ev({ ...base, type: 'try', moves: this.moves(m.c, y, 1), x1: 102, y1: y, big: 'Try!', txt: `They ran it on the last! ${this.nm(s, m.c)} scores!` }); this.addTry(m.c); return p; }
       const to = Math.min(pos + rnd(2, 9), 97), p = ev({ ...base, x1: to, y1: y, txt: pre + `${this.nm(s, m.c)} is wrapped up on the last. Changeover.` }); this.handover(to, y); return p;
     }

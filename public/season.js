@@ -39,7 +39,7 @@ function makeDraw(N = 17) {
 const ord = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const sorted = t => t.T.map((x, i) => i).sort((a, b) => t.T[b].pts - t.T[a].pts || t.T[b].pd - t.T[a].pd || t.T[b].pf - t.T[a].pf);
 // Turn a finished match into a small record. flip puts side 1 first.
-function result(m, i, j) { return { i, j, s: [...m.score], tr: m.tries, gl: m.gk, fg: m.fgs, gp: !!m.gp, wx: m.wx, hurt: m.hurtL, def: m.maxDef, late: m.lastPts, ht: m.ht }; }
+function result(m, i, j) { return { i, j, s: [...m.score], tr: m.tries, gl: m.gk, fg: m.fgs, gp: !!m.gp, wx: m.wx, hurt: m.hurtL, cards: m.cards, def: m.maxDef, late: m.lastPts, ht: m.ht }; }
 function applyResult(t, r, reg) {
   const A = t.T[r.i], B = t.T[r.j], [a, b] = r.s;
   if (reg) { A.pf += a; B.pf += b; A.pd += a - b; B.pd += b - a; if (a === b) { A.d++; B.d++; A.pts++; B.pts++; } else { const [w, l] = a > b ? [A, B] : [B, A]; w.w++; l.l++; w.pts += 2; } }
