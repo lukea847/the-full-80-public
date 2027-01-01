@@ -168,8 +168,9 @@ class Stage {
     const fwdRun = (endx - sx) * d > .5; if (fwdRun) { const keys = pts.filter(p => p[2]), mid = pts.slice(1).filter(p => (p[2] || keys.every(k => Math.abs(k[0] - p[0]) > 3.5)) && (p[0] - sx) * d > .3 && (endx - p[0]) * d > .3).sort((a, b) => (a[0] - b[0]) * d); pts.length = 1; pts.push(...mid); }
     pts.push([endx, ey]); const C = curve(pts), v = wide ? 12.5 : ev.pk === 'hit' ? 10.5 : 11.5, tR = C.len / v + .12, tE = t0 + tR;
     mv.forEach(m => { m.t = t0 + tR * C.near(m.x); m.fall = m.side; });
-    const tk = (ev.def || [7, 9, 6]).filter(i => !mv.some(m => m.i === i) && i !== ev.hit).slice(0, isTry ? 2 : 3).map(i => D[i]), HT = smash ? D[ev.hit] : null, dec = ev.decoy != null && ev.decoy !== ev.who && !ch.includes(ev.decoy) && !off ? A[ev.decoy] : null;
+    const tk = (ev.def || [7, 9, 6]).filter(i => !mv.some(m => m.i === i) && i !== ev.hit).slice(0, isTry ? 2 : 3).map(i => D[i]), hot = isTry && !!ev.ref, HT = smash ? D[ev.hit] : null, dec = ev.decoy != null && ev.decoy !== ev.who && !ch.includes(ev.decoy) && !off ? A[ev.decoy] : null;
     if (isTry) this.clk = [0, tE]; this.tell = tE + (smash ? .1 : 0); this.end = [ex, ey]; this.dur = tE + (no ? 2 : isTry ? (ev.cel ? 1 + celDur(ev.cel) : 1.75) : smash ? 1.35 : ev.type === 'error' ? .95 : ev.held ? .3 : .5);
+    if (ev.type === 'break' && !mv.some(m => m.i === 0) && !tk.includes(D[0])) tk.splice(0, 1, D[0]); const last = isTry && !hot && Math.abs(ex - sx) > 14 && !mv.some(m => m.i === 0) ? D[0] : null, inf = ey < 30 ? 1 : -1, corner = ey < 9 || ey > 51;
     const decN = N[1], old = off ? D.filter(p => p.pose === 'grab') : [];
     this.script = t => {
       if (isTry && ev.cel && t > tE + 1) return this.celebrate(ev, t - tE - 1, run, d);
@@ -189,9 +190,18 @@ class Stage {
         if (m.k === 'step') { if (k > -.24 && k < 0) run.pose = 'step'; if (k >= 0) { this.put(p, m.x - d * Math.min(k * 7, 1.8), m.y - m.side * (1 + Math.min(k * 9, 2.2))); p.pose = k < .12 ? 'dive' : 'down'; if (!m.d) { m.d = 1; this.dust(m.x, m.y - m.side, 6); } } }
         else { if (k > -.2 && k < .24) run.pose = 'fend'; if (k >= 0) { const f = Math.min(k / .38, 1); this.put(p, m.x + d * (.6 + f * .8), m.y + m.side * (.9 + f * 3)); p.z = Math.sin(f * Math.PI) * 1.1; p.pose = f < 1 ? 'fly' : 'down'; p.dazed = true; if (!m.d) { m.d = 1; this.shake = .12; } } }
       });
+      if (last && this.broken && t < tE) { // the last line of defence: closes in, dives, and misses
+        const gap = (last.x - x) * d; last.busy = true; if (last.cap.ms) { const k = t - last.cap.ms[2]; this.put(last, last.cap.ms[0] - d * Math.min(k * 5, 1.6), last.cap.ms[1] + last.cap.ms[3] * Math.min(k * 6, 1.5)); last.pose = k < .3 ? 'dive' : 'down'; }
+        else if (gap > 3) last.aim = [x + d * Math.max(2.2, gap * .55), y + bend * .8]; else if (gap > -1 && Math.abs(last.y - y) < 5) { last.cap.ms = [last.x, last.y, t, last.y > y ? 1 : -1]; this.dust(last.x, last.y, 5); } else { last.aim = [x - d * 1.6, y]; last.quick = true; }
+      }
+      if (hot) { // wrapped up as he goes for the line: these are the only ones that get checked
+        const sp = corner ? [[-d * .1, inf * 1.35], [-d * 1.2, inf * .7]] : [[d * 1, .7], [-d * .3, -1.3]];
+        tk.forEach((p, i) => { p.busy = true; const w = tE - .85 + i * .1, arr = tE - .36 + i * .08, [a, q] = sp[i] || [-d * 1.5, 1]; if (t < w) { if (t > t0) { p.aim = [x + d * 3.2, y + inf * (1.5 + i * 1.8)]; p.quick = true; } return; } if (t < arr) this.go(p, 'ht', t, w, arr, lerp(x, ex, .6) + a, lerp(y, ey, .6) + q); else this.put(p, Math.min(t, tE) < tE ? x + a : ex + a, clamp((t < tE ? y : ey) + q, .5, 59.5)); if (t > arr - .2) p.pose = t > tE + .1 ? 'down' : 'grab'; if (t > arr && !p.cap.hd) { p.cap.hd = 1; if (!i) { this.shake = .1; this.dust(x, y, 6); } } });
+        if (t > tE - .36 && t < tE - .3) run.pose = 'drive';
+      }
       if (isTry) {
-        tk.forEach((p, i) => { p.busy = true; if (t < t0 + tR * .35) return; p.aim = [x - d * (1.6 + i * 1.7), y + (i ? 2 : -2)]; p.quick = true; if (u > .97 && Math.hypot(p.x - x, p.y - y) < 4.5) p.pose = 'dive'; });
-        if (t >= tE - .28) { const k = seg(t, tE - .28, tE + .06); run.pose = 'dive'; run.z = Math.sin(k * Math.PI) * .9; }
+        if (!hot) tk.forEach((p, i) => { p.busy = true; if (t < t0 + tR * .35) return; p.aim = [x - d * (1.6 + i * 1.7), y + (i ? 2 : -2)]; p.quick = true; if (u > .97 && Math.hypot(p.x - x, p.y - y) < 4.5) p.pose = 'dive'; });
+        if (t >= tE - (hot && corner ? .42 : .28)) { const k = seg(t, tE - (hot && corner ? .42 : .28), tE + .06); run.pose = 'dive'; run.z = Math.sin(k * Math.PI) * (hot && corner ? 2.3 : .9); }
         if (t >= tE && no) { this.put(run, ex, ey); this.b.h = run; run.pose = t > tE + .5 ? null : 'down'; run.z = 0; this.refPose = 'sig'; this.big(); return; }
         if (t >= tE) { this.put(run, ex, ey); this.b.h = run; if (!this.shown) { this.party(ex, ey, this.side); this.dust(ex, ey, 10); this.refPose = 'point'; } this.big(); if (t > tE + .55) { run.pose = 'cheer'; this.cheer = this.side; } } return;
       }
@@ -202,23 +212,24 @@ class Stage {
         return;
       }
       if (ev.type === 'error') { const w = tE - .3; if (t > w) { const e = seg(t, w, w + .8), c0 = C.at(.86); this.loose(c0[0] + d * e * 5, c0[1] + e * 2.5, Math.abs(Math.sin(e * 8)) * 2.2 * (1 - e) + .3); this.b.spin = e * 12; run.pose = e < .5 ? 'crouch' : null; const p = tk[0]; if (p) { p.busy = true; this.go(p, 'dv', t, w + .15, w + .8, c0[0] + d * 5, c0[1] + 2.5); if (e > .75) p.pose = 'dive'; } } return; }
+      if (ev.type === 'break' && tk[0] === D[0] && this.broken) { D[0].busy = true; D[0].quick = true; D[0].aim = [clamp(x + d * Math.min((ex - x) * d + 1.4, Math.max(6, (D[0].x - x) * d)), 1, 99), lerp(y, ey, .7)]; D[0].look = -d; } // holds his ground, gives a little, then meets him front on
       // ordinary tackle: two or three hit him, he drives, down they go
       const spots = [[d * 1.15, .1], [d * .2, -1.25], [-d * .9, .9]];
       tk.forEach((p, i) => { p.busy = true; const w = tE - .62 + i * .13, arr = tE - .2 + i * .1, tx = lerp(x, ex, .75) + spots[i][0], ty = lerp(y, ey, .75) + spots[i][1]; if (t < w) return; if (t < arr) this.go(p, 'tk', t, w, arr, tx, ty); else { this.put(p, ex + spots[i][0], ey + spots[i][1]); if (!p.cap.d) { p.cap.d = 1; if (!i) { this.shake = .07; this.dust(ex, ey, 5); } } } if (t > arr - .18) p.pose = 'grab'; });
       if (t > tE - .2 && t < tE) run.pose = 'drive';
       if (t >= tE) { this.put(run, ex, ey); this.b.h = run; if (ev.held) { run.pose = 'fend'; return; } const k = t - tE; run.pose = k > .1 ? 'down' : 'drive'; tk.forEach((p, i) => { if (i < 2 && k > .14) p.pose = 'down'; }); }
     };
-    if (ev.ref) this.upstairs(ev, tE, run);
+    if (ev.ref) this.upstairs(ev, tE, run, tk);
   }
   // Too close to call: hold the result, show it again twice in slow motion, then the decision
-  upstairs(ev, tE, man) {
+  upstairs(ev, tE, man, pair = []) {
     const play = this.script, d = this.d0, lead = .8, one = 1.9, RV = lead + one * 2 + .9, back = .62; this.dur += RV; this.tell += RV; this.revEnd = tE + RV; let n = -1;
     this.script = t => {
       if (t < tE) return play(t); if (t >= tE + RV) { if (this.rev) { this.rev = null; this.ref.hid = false; for (const p of this.P.flat()) p.hid = false; } return play(t - RV); }
       const a = t - tE, k = a < lead ? -1 : Math.min(1, Math.floor((a - lead) / one)), u = a < lead ? 1 : Math.min(1, (a - lead - k * one) / (one * .82)); if (!this.rev) { this.onRef?.(ev); this.refAt = [this.X(96), clamp(ev.y1, 12, 48)]; }
       if (k !== n) { n = k; man.cap.fx = null; if (k >= 0) this.wipe = .22; } this.refPose = 'sig'; this.rev = { why: ev.ref, n: k, wait: k === 1 && a > lead + one * 2, a }; play(tE - .001 - back * (1 - u));
-      man.pose = 'dive'; const near = this.P.flat().filter(p => p !== man).map(p => [Math.hypot(p.x - man.x, p.y - man.y) + (p.s === man.s ? 9 : 0), p]).sort((a, b) => a[0] - b[0]), F = this.fwd(0), mx = man.nx ?? man.x, my = man.ny ?? man.y; this.ref.hid = true;
-      near.forEach(([q, p], j) => { const g = p.pose; if (j < 2) { const sg = j ? -1 : 1; this.put(p, ...(this.end3 ? [mx + F * 1.5, clamp(my + sg * 1.7, .6, 59.4)] : [mx + sg * 1.5 - d * .6, Math.max(.4, my - 1.5)])); p.pose = 'grab'; p.hid = false; } else { this.put(p, p.x, p.y); p.pose = g; p.hid = Math.hypot(p.x - mx, p.y - my) < 7; } }); this.focus = [man.nx ?? man.x, man.ny ?? man.y]; this.zoomTo = k < 0 ? 1.5 : 2.3;
+      man.pose = 'dive'; const near = this.P.flat().filter(p => p !== man).map(p => [Math.hypot(p.x - man.x, p.y - man.y) + (pair.includes(p) ? -90 + pair.indexOf(p) : p.s === man.s ? 9 : 0), p]).sort((a, b) => a[0] - b[0]), F = this.fwd(0), mx = man.nx ?? man.x, my = man.ny ?? man.y; this.ref.hid = true;
+      near.forEach(([q, p], j) => { const g = p.pose; if (j < 2) { const sg = j ? -1 : 1; const o = Math.max(0, 1 - u * 1.9) * (k < 0 ? 0 : 1); this.put(p, ...(this.end3 ? [mx + F * (1.5 + o * 2), clamp(my + sg * (1.7 + o * 3), .6, 59.4)] : [mx + sg * 1.5 - d * .6 + d * o * 4, Math.max(.4, my - 1.5 - o * 1.5)])); p.pose = 'grab'; p.hid = false; } else { this.put(p, p.x, p.y); p.pose = g; p.hid = Math.hypot(p.x - mx, p.y - my) < 7; } }); this.focus = [man.nx ?? man.x, man.ny ?? man.y]; this.zoomTo = k < 0 ? 1.5 : 2.3;
     };
   }
   planKick(ev, d, X) {
@@ -408,7 +419,7 @@ class Stage {
         if (this.cheer != null && p.s === this.cheer && this.end && p.i % 2) { tx = this.end[0] - d * (2 + p.i % 4); ty = this.end[1] + (p.i - 6) * 1.1; }
         else if (p.aim) { [tx, ty] = p.aim; if (p.quick) fast = 15; }
         else if (off) { tx = clamp(line - d * ATT[p.i][0], -6, 106); ty = lerp(ATT[p.i][1], b.y, [7, 9, 12, 8].includes(p.i) ? .45 : .08); fast = 11; }
-        else if (p.i === 0) { tx = clamp(line + d * 27, -4, 104); ty = lerp(30, b.y, .4); }
+        else if (p.i === 0) { const gap = (p.x - b.x) * d; if (this.broken) { tx = b.x + d * (gap > 2 ? Math.max(2, gap * .55) : -1.5); ty = b.y; fast = 11; } else { tx = clamp(line + d * 27, 1, 99); ty = lerp(30, b.y, .4); } }
         else if (p.i === 8 || p.i === 12) { tx = dl + d * 1.5; ty = b.y + (p.i === 8 ? 5.5 : -5.5); fast = this.broken ? 8.5 : 10; }
         else { tx = clamp(dl + d * (p.i === 1 || p.i === 4 ? 1.8 : 0), -3, 103); ty = lerp(DEFY[p.i], b.y, this.broken ? .4 : .12); fast = this.broken ? 8 + p.i % 4 * .7 : 11; }
         if (ev?.kr && !off && !p.aim && (p.x - b.x) * d > 1 && (tx - p.x) * d > 0) tx = p.x; // nobody backs away from a kick return
