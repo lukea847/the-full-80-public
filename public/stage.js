@@ -223,14 +223,56 @@ class Stage {
   }
   // Too close to call: hold the result, show it again twice in slow motion, then the decision
   upstairs(ev, tE, man, pair = []) {
-    const play = this.script, d = this.d0, lead = .8, one = 1.9, RV = lead + one * 2 + .9, back = .62; this.dur += RV; this.tell += RV; this.revEnd = tE + RV; let n = -1;
+    const play = this.script, d = this.d0, lead = .8, one = 1.9, RV = lead + one + 3.3, back = .62; this.dur += RV; this.tell += RV; this.revEnd = tE + RV; let n = -1;
     this.script = t => {
       if (t < tE) return play(t); if (t >= tE + RV) { if (this.rev) { this.rev = null; this.ref.hid = false; for (const p of this.P.flat()) p.hid = false; } return play(t - RV); }
       const a = t - tE, k = a < lead ? -1 : Math.min(1, Math.floor((a - lead) / one)), u = a < lead ? 1 : Math.min(1, (a - lead - k * one) / (one * .82)); if (!this.rev) { this.onRef?.(ev); this.refAt = [this.X(96), clamp(ev.y1, 12, 48)]; }
-      if (k !== n) { n = k; man.cap.fx = null; if (k >= 0) this.wipe = .22; } this.refPose = 'sig'; this.rev = { why: ev.ref, n: k, wait: k === 1 && a > lead + one * 2, a }; play(tE - .001 - back * (1 - u));
+      if (k !== n) { n = k; man.cap.fx = null; if (k >= 0) this.wipe = .22; } this.refPose = 'sig'; this.rev = { why: ev.ref, n: k, wait: k === 1 && a > lead + one + 2.1, a, v: clamp((a - lead - one) / 2.1, 0, 1), ok: ev.type === 'try', s: man.s, m: man.i * 3 + man.s, flip: (ev.y1 - 30) * this.fwd(man.s) * (this.camera === 'end' ? this.fwd(0) * this.fwd(man.s) : 1) > 0 }; play(tE - .001 - back * (1 - u));
       man.pose = 'dive'; const near = this.P.flat().filter(p => p !== man).map(p => [Math.hypot(p.x - man.x, p.y - man.y) + (pair.includes(p) ? -90 + pair.indexOf(p) : p.s === man.s ? 9 : 0), p]).sort((a, b) => a[0] - b[0]), F = this.fwd(0), mx = man.nx ?? man.x, my = man.ny ?? man.y; this.ref.hid = true;
       near.forEach(([q, p], j) => { const g = p.pose; if (j < 2) { const sg = j ? -1 : 1; const o = Math.max(0, 1 - u * 1.9) * (k < 0 ? 0 : 1); this.put(p, ...(this.end3 ? [mx + F * (1.5 + o * 2), clamp(my + sg * (1.7 + o * 3), .6, 59.4)] : [mx + sg * 1.5 - d * .6 + d * o * 4, Math.max(.4, my - 1.5 - o * 1.5)])); p.pose = 'grab'; p.hid = false; } else { this.put(p, p.x, p.y); p.pose = g; p.hid = Math.hypot(p.x - mx, p.y - my) < 7; } }); this.focus = [man.nx ?? man.x, man.ny ?? man.y]; this.zoomTo = k < 0 ? 1.5 : 2.3;
     };
+  }
+  // The last angle: a tight shot of whatever decided it. It always matches the call.
+  closeUp(W, H0, q) {
+    const c = this.c, k = Math.max(W / 390, H0 / 270), ok = q.ok, v = q.v, t = this.t, A = this.T[q.s].kit, D = this.T[1 - q.s].kit, E = x => 1 - (1 - clamp(x, 0, 1)) ** 2.4, s2 = (a, b) => E((v - a) / (b - a)), BOOT = '#2b2a3a';
+    c.save(); c.beginPath(); c.rect(0, 0, W, H0); c.clip(); c.translate(W / 2, H0); c.scale(k * (1 + v * .06), k * (1 + v * .06)); if (q.flip) c.scale(-1, 1); c.translate(-195, -270); c.lineJoin = c.lineCap = 'round';
+    const limb = (p, w, col) => { c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = INK; c.lineWidth = w + 9; c.stroke(); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
+    const shape = (f, col, w = 4.5) => { c.beginPath(); f(); c.fillStyle = col; c.fill(); c.strokeStyle = INK; c.lineWidth = w; c.stroke(); };
+    const arm = (p, kit) => { const [a, b] = p, m = [lerp(a[0], b[0], .42), lerp(a[1], b[1], .42)]; limb(p, 30, SKIN); limb([a, m], 40, kit.a); limb([[lerp(a[0], b[0], .4), lerp(a[1], b[1], .4)], [lerp(a[0], b[0], .44), lerp(a[1], b[1], .44)]], 40, kit.b); };
+    const hand = (x, y, a, open = 1) => { c.save(); c.translate(x, y); c.rotate(a); for (let i = 0; i < 4; i++) { const r = (i - 1.5) * .3 * open; c.save(); c.rotate(r); c.beginPath(); c.moveTo(10, 0); c.lineTo(36 - Math.abs(i - 1.5) * 4, 0); c.strokeStyle = INK; c.lineWidth = 17; c.stroke(); c.strokeStyle = SKIN; c.lineWidth = 10; c.stroke(); c.restore(); } shape(() => c.ellipse(0, 0, 21, 19, 0, 0, 7), SKIN); c.restore(); };
+    const shadow = (x, y, w) => { c.fillStyle = 'rgba(15,40,20,.34)'; c.beginPath(); c.ellipse(x, y, w, w * .2, 0, 0, 7); c.fill(); }, puff = (x, y, a, col) => { if (a <= .12 || a >= 1) return; c.fillStyle = col; c.globalAlpha = 1 - a; for (let i = 0; i < 9; i++) { const g = Math.PI * (i + .5) / 9; c.beginPath(); c.arc(x - Math.cos(g) * (18 + a * 52), y - Math.sin(g) * a * 40, 6 - a * 4, 0, 7); c.fill(); } c.globalAlpha = 1; };
+    const ring = (x, y, r) => { if (v < .84) return; const g = Math.min(1, (v - .84) / .1); c.beginPath(); c.arc(x, y, r * (1.5 - g * .5) + Math.sin(t * 8) * 1.5, 0, 7); c.strokeStyle = INK; c.lineWidth = 9; c.stroke(); c.strokeStyle = ok ? '#8ee06a' : '#ff6a4d'; c.lineWidth = 5; c.stroke(); };
+    // blurry crowd
+    c.fillStyle = this.night ? '#1c2450' : '#56688f'; c.fillRect(-400, -400, 1200, 700); for (let i = 0; i < 90; i++) { c.fillStyle = [A.a, D.a, '#fff6e4', A.b, '#ffc629'][(i * 7) % 5]; c.globalAlpha = .4; c.beginPath(); c.arc(-60 + (i * 53) % 520, 4 + (i * 31) % 92, 11, 0, 7); c.fill(); } c.globalAlpha = 1;
+    let cap = '';
+    if (q.why === 'touch') {
+      // sideline on the left, goal line across, corner post where they meet
+      const side = y => 128 - (y - 96) * .36; c.fillStyle = '#4eae4c'; c.fillRect(-400, 96, 1200, 400); c.fillStyle = '#3d8f45'; c.beginPath(); c.moveTo(-400, 96); c.lineTo(side(96), 96); c.lineTo(side(330), 330); c.lineTo(-400, 330); c.fill(); c.fillStyle = A.a; c.globalAlpha = .35; c.beginPath(); c.moveTo(side(96), 96); c.lineTo(800, 96); c.lineTo(800, 172); c.lineTo(side(172), 172); c.fill(); c.globalAlpha = 1;
+      c.fillStyle = '#fff'; c.fillRect(side(176) - 8, 170, 800, 11); c.beginPath(); c.moveTo(side(96) - 5, 96); c.lineTo(side(96) + 5, 96); c.lineTo(side(330) + 24, 330); c.lineTo(side(330) - 24, 330); c.fill();
+      limb([[side(176), 174], [side(176) + (ok ? 0 : s2(.5, .7) * 3), 84]], 11, '#e8432e');
+      const bd = ok ? s2(.2, .62) : s2(.45, 1) * .55, bx = lerp(258, 290, bd), by = lerp(78, 141, bd), fd = ok ? s2(.1, .7) * .45 : s2(.15, .55), fy = lerp(150, 219, fd), fx = ok ? lerp(150, 128, fd) : lerp(150, side(219) + 4, fd);
+      shadow(bx, 158, 44 - (1 - bd) * 12); shadow(ok ? fx - 4 : fx, ok ? 222 : 228, 36 - (1 - fd) * 10);
+      limb([[196, 84], [lerp(168, 150, fd), lerp(112, 140, fd)], [fx + 12, fy - 16]], 24, SKIN); limb([[lerp(168, 156, fd), lerp(118, 150, fd)], [fx + 12, fy - 16]], 24, A.a); limb([[200, 82], [lerp(178, 168, fd), lerp(102, 116, fd)]], 36, A.s === A.a ? '#ffffff' : '#ffffff');
+      c.save(); c.translate(fx, fy); c.rotate(ok ? .5 : .5 * (1 - fd)); shape(() => { c.moveTo(18, -14); c.quadraticCurveTo(-4, -16, -30, -2); c.quadraticCurveTo(-38, 8, -26, 9); c.lineTo(20, 9); c.quadraticCurveTo(27, -4, 18, -14); }, BOOT); c.fillStyle = '#fff'; for (const i of [-22, -8, 6, 17]) c.fillRect(i, 9, 5, 5); c.restore();
+      shape(() => c.roundRect(182, 40, 92, 58, 24), A.a, 5); c.fillStyle = A.b; c.fillRect(214, 43, 15, 52); arm([[250, 66], [bx - 22, by - 24]], A); ball(c, bx, by, 27, .25); hand(bx - 16, by - 19, .7);
+      if (!ok) puff(fx, 222, (v - .55) / .4, '#ffffff'); else puff(bx, 160, (v - .6) / .4, '#6fc665'); ring(ok ? fx : fx - 4, ok ? fy - 2 : fy, 46); cap = ok ? 'Boot off the ground, ball down' : 'Boot on the line';
+    } else {
+      const g = 196; c.fillStyle = '#4eae4c'; c.fillRect(-400, g - 22, 1200, 400); c.fillStyle = '#58b853'; c.fillRect(-400, g + 18, 1200, 30); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(46, g - 22); c.lineTo(70, g - 22); c.lineTo(52, 330); c.lineTo(6, 330); c.fill();
+      const held = q.why === 'held', dn = s2(.08, .6), loose = !held && !ok ? s2(.5, .95) : 0, rest = held && !ok ? g - 51 : g - 23; let bx = lerp(168, 214, dn), by = lerp(70, rest, dn); const hx = bx, hy = by; if (loose) { bx += loose * 78; by = lerp(g - 46, g - 23, loose ** 2) - Math.sin(loose * 3.14) * 16; }
+      const hhy = loose || (!held && !ok) ? Math.min(hy, g - 46) : hy; shadow(bx, g + 3, 52);
+      // his head and shoulder behind the arm
+      shape(() => c.roundRect(-46, 62 + dn * 26, 118, 96, 36), A.a, 5); c.fillStyle = A.b; c.fillRect(6, 66 + dn * 26, 17, 88); const yy = 66 + dn * 22; shape(() => c.arc(104, yy, 42, 0, 7), SKIN, 5); shape(() => { c.arc(104, yy, 42, 3.05, 6.0); c.quadraticCurveTo(104, yy - 24, 62, yy + 4); }, HAIR[q.m % 5], 4.5); c.fillStyle = '#fff'; c.beginPath(); c.arc(126, yy + 2, 11, 0, 7); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(130, yy + 5, 5, 0, 7); c.fill(); c.lineWidth = 4; c.beginPath(); c.arc(122, yy + 24, 8, .2, 2.6); c.stroke();
+      if (held && !ok) { // the defender's hand is flat on the grass, palm up, and the ball is sitting on it
+        const r = s2(.15, .55), X = lerp(330, 222, r); arm([[440, g - 26], [X + 14, g - 8]], D); hand(X, g - 9, Math.PI + .02, .35); }
+      arm([[58, 112 + dn * 26], [hx - 36, hhy - 12]], A); ball(c, bx, by, 31, loose ? .1 + loose * 2.4 : .1);
+      if (held && ok) { const r = s2(.25, .8), X = lerp(350, 284, r); arm([[440, g - 62], [X + 12, g - 24]], D); hand(X, g - 20, Math.PI - .1, .6); }
+      if (!held) { const r = s2(.2, .52), X = ok ? 120 : 138, Y = ok ? hhy - 42 : hhy - 38; arm([[lerp(330, 292, r), 14], [lerp(260, X + 24, r), lerp(40, Y, r)]], D); hand(lerp(244, X + 8, r), lerp(46, Y + 10, r), 2.5, .8); }
+      hand(hx - 24, hhy - 14 + (loose ? 6 : 0), loose ? .1 : .45, loose ? 1.25 : 1);
+      if (held && !ok) { c.fillStyle = 'rgba(29,26,38,.0)'; } c.strokeStyle = '#3d9a42'; c.lineWidth = 3.5; for (let i = 0; i < 64; i++) { const x = -60 + i * 8.4, near = Math.abs(x - bx) < 40 && by > g - 28; c.beginPath(); c.moveTo(x, g + 7); c.lineTo(x + (near ? (x < bx ? -7 : 7) : (i % 3 - 1) * 3), g + 7 - (near ? 4 : 11 + i * 7 % 6)); c.stroke(); }
+      if (ok) puff(bx, g, (v - .6) / .38, '#8ed97f'); ring(held && !ok ? 216 : loose ? lerp(hx + 8, bx, .5) : bx, held && !ok ? g - 14 : loose ? g - 36 : g - 16, held && !ok ? 44 : loose ? 62 : 50); cap = held ? ok ? 'Ball on the grass' : 'Hand under the ball' : ok ? 'Hand on the ball, ball on the grass' : 'Lost it before the grass';
+    }
+    c.restore();
+    if (v > .9) { c.font = `${clamp(W * .048, 17, 28)}px "Lilita One",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(cap).width + 28, h = clamp(W * .09, 34, 50), y = H0 - h * .5 - 9; c.fillStyle = ok ? '#8ee06a' : '#ff6a4d'; c.strokeStyle = INK; c.lineWidth = 3.5; c.beginPath(); c.roundRect(W / 2 - w / 2, y - h / 2, w, h, h / 2); c.fill(); c.stroke(); c.fillStyle = INK; c.fillText(cap, W / 2, y + 1); }
   }
   planKick(ev, d, X) {
     const go = ev.try || ev.deny, A = this.A, D = this.D, rx = X(ev.x0), ry = ev.y0, ruck = this.ruck(ev, rx, ry, d), T0 = this.Truck, K = A[ev.who], k = ev.kind, back = k === 'chip' ? 5 : k === 'grubber' ? 6 : k === 'bomb' ? 9 : 11, ks = ry > 30 ? -1 : 1, kx = rx - d * back, ky = ry + ks * 5, tc = T0 + .1 + Math.hypot(back, 5) / 22, tk = tc + .42;
@@ -477,7 +519,7 @@ class Stage {
   }
   draw() {
     const { c, W, H, top, u } = this, S = this.d; c.setTransform(S, 0, 0, S, 0, 0); const sk = this.shake || 0; if (sk) c.translate(Math.sin(this.t * 90) * Math.min(sk * 22, 7), Math.cos(this.t * 77) * Math.min(sk * 16, 5));
-    const e3 = this.camera === 'end' && this.P && !this.celOn && !(this.rev && this.rev.n === 1) && !this.still && !['out', 'half', 'full'].includes(this.ev?.type) && !this.sideHold; if (e3 !== !!this.end3) { this.end3 = e3; this.wipe = Math.max(this.wipe || 0, .22); this.exs = null; } if (e3) { const now = performance.now() / 1000; this.aimCam(Math.max(0, Math.min(.1, now - (this.t3 ?? now)))); this.t3 = now; }
+    const e3 = this.camera === 'end' && this.P && !this.celOn && !this.still && !['out', 'half', 'full'].includes(this.ev?.type) && !this.sideHold; if (e3 !== !!this.end3) { this.end3 = e3; this.wipe = Math.max(this.wipe || 0, .22); this.exs = null; } if (e3) { const now = performance.now() / 1000; this.aimCam(Math.max(0, Math.min(.1, now - (this.t3 ?? now)))); this.t3 = now; }
     c.save(); const Z = this.zoom || 1; if (Z > 1.01 && this.fz) { const X = this.sx(...this.fz), Y = this.sy(this.fz[1], this.fz[0]) - this.gh * .5; c.translate(W / 2, H * .56); c.scale(Z, Z); c.translate(-lerp(W / 2, X, Math.min(1, (Z - 1) * 3)), -lerp(H * .56, Y, Math.min(1, (Z - 1) * 3))); }
     const wet = this.wx === 'rain', hot = this.wx === 'heat'; if (e3) this.backdrop(wet, hot); else { if (this.night && this.T) this.arena(top * .1, top * .97, 5000 + (this.cam - 50) * u * .55, W / 2 - (this.cam - 26) * u * .55); else {
     let g = c.createLinearGradient(0, 0, 0, top); g.addColorStop(0, wet ? '#5d6b7a' : hot ? '#f08a4b' : '#5cc3e6'); g.addColorStop(1, wet ? '#a9b4bd' : hot ? '#ffd98a' : '#ffe3a8'); c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -526,8 +568,8 @@ class Stage {
     }
     if (this.wipe) { c.fillStyle = `rgba(255,246,228,${this.wipe * 4})`; c.fillRect(-9, -9, W + 18, H + 18); }
     if (this.rev) { // the big screen
-      const q = this.rev, z = clamp(W * .062, 21, 40), y = H - z * 2.5; c.fillStyle = 'rgba(12,10,26,.9)'; c.fillRect(0, y, W, z * 2.5); c.fillStyle = '#c6f135'; c.fillRect(0, y, W, 4); c.textAlign = 'left'; c.font = `${z * .78}px "Lilita One",sans-serif`; c.fillText('VIDEO REF', 14, y + z * .78); c.fillStyle = '#fff'; c.font = `${z}px "Lilita One",sans-serif`; c.fillText({ held: 'Did he get it down?', touch: 'Was he in touch?', knock: 'Did he lose it?', ground: 'Did he ground it?' }[q.why], 14, y + z * 1.78, W - 28);
-      c.textAlign = 'right'; c.font = `${z * .7}px "Lilita One",sans-serif`; c.fillStyle = Math.sin(q.a * 9) > 0 ? '#ffc629' : '#a88a2a'; c.fillText(q.wait ? 'DECISION PENDING' : q.n < 0 ? 'CHECKING' : `REPLAY ${q.n + 1}`, W - 14, y + z * .78); c.textAlign = 'center';
+      const q = this.rev, z = clamp(W * .062, 21, 40), y = H - z * 2.5; if (q.n === 1) this.closeUp(W, y, q); c.fillStyle = 'rgba(12,10,26,.9)'; c.fillRect(0, y, W, z * 2.5); c.fillStyle = '#c6f135'; c.fillRect(0, y, W, 4); c.textAlign = 'left'; c.font = `${z * .78}px "Lilita One",sans-serif`; c.fillText('VIDEO REF', 14, y + z * .78); c.fillStyle = '#fff'; c.font = `${z}px "Lilita One",sans-serif`; c.fillText({ held: 'Did he get it down?', touch: 'Was he in touch?', knock: 'Did he lose it?', ground: 'Did he ground it?' }[q.why], 14, y + z * 1.78, W - 28);
+      c.textAlign = 'right'; c.font = `${z * .7}px "Lilita One",sans-serif`; c.fillStyle = Math.sin(q.a * 9) > 0 ? '#ffc629' : '#a88a2a'; c.fillText(q.wait ? 'DECISION PENDING' : q.n < 0 ? 'CHECKING' : q.n ? 'CLOSE-UP' : 'REPLAY', W - 14, y + z * .78); c.textAlign = 'center';
     }
     if (this.count != null && !this.rev) { const z = clamp(W * .075, 26, 52), red = this.count === 'SIREN'; c.font = `${z}px "Lilita One",sans-serif`; const w = c.measureText(this.count).width + z * .8; c.fillStyle = red && Math.sin(this.t * 20) > 0 ? '#ffc629' : '#d93a26'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(W / 2 - w / 2, 58, w, z * 1.25, 10); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.fillText(this.count, W / 2, 58 + z * .68); }
     for (const f of this.fx) { const k = f.a < .16 ? f.a / .16 * 1.12 : 1, z = Math.min(W * .15, H * .2, 92); c.save(); c.globalAlpha = f.a > 1.45 ? (1.7 - f.a) * 4 : 1; c.translate(W / 2, H * .3); c.rotate(-.05); c.scale(k, k); c.font = `${z}px "Lilita One",sans-serif`; c.lineJoin = 'round'; c.lineWidth = z * .2; c.strokeStyle = INK; c.strokeText(f.t, 0, 0, W * .9); c.fillStyle = f.kind === 'hit' ? '#ff6a4d' : f.side === 1 ? '#ffffff' : '#ffc629'; c.fillText(f.t, 0, 0, W * .9); c.restore(); }

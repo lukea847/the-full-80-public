@@ -412,7 +412,7 @@ function play(ctx) {
 // ---------- head to head
 // Two phones, one shared seed. Each player publishes only his own picks and calls (room presence, always the full list),
 // and both phones work everything else out from the same numbers. Nothing about the match itself is sent.
-const VSV = 5, VKEY = 'full80vs', TKEYS = { att: ['middle', 'wide', 'spine'], def: ['compress', 'slide', 'rush'], kick: ['bomb', 'grubber', 'run'], tempo: ['slow', 'mid', 'fast'] };
+const VSV = 6, VKEY = 'full80vs', TKEYS = { att: ['middle', 'wide', 'spine'], def: ['compress', 'slide', 'rush'], kick: ['bomb', 'grubber', 'run'], tempo: ['slow', 'mid', 'fast'] };
 const sst = (k, v) => { try { return v === undefined ? sessionStorage.getItem(k) : sessionStorage.setItem(k, v); } catch { return null; } }, rid = () => Math.random().toString(36).slice(2, 10);
 let myId = sst('full80id') || rid(), V = null, room = null, roomSt = 'off', vsT = null, joinTo = null, vsMsg = '', vsOpt = { pt: 15 }, onOp = null; sst('full80id', myId);
 const tacStr = t => Object.keys(TKEYS).map(k => TKEYS[k].indexOf(t[k])).join(''), tacOf = s => { const o = {}; Object.keys(TKEYS).forEach((k, i) => o[k] = TKEYS[k][+s?.[i]] || TKEYS[k][1]); return o; };
