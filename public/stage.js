@@ -124,7 +124,7 @@ class Stage {
   }
   // the commentator only gives the result once it has happened on the field
   tellNow() { if (this.told) return; this.told = true; this.onTell?.(); }
-  big() { if (!this.shown && this.ev.big) { this.shown = true; this.flash(this.ev.big, this.ev.hit != null ? 1 - this.side : this.side, this.ev.hit != null ? 'hit' : ''); } }
+  big() { if (this.ev?.ref) { this.shown = true; return; } if (!this.shown && this.ev.big) { this.shown = true; this.flash(this.ev.big, this.ev.hit != null ? 1 - this.side : this.side, this.ev.hit != null ? 'hit' : ''); } }
   loose(x, y, z) { const b = this.b; b.h = null; b.x = x; b.y = y; b.z = z; }
   // slide a player from wherever he is to a point between two times
   go(p, key, t, t0, t1, x, y, e) { if (t < t0) return false; if (!p.cap[key]) p.cap[key] = [p.x, p.y]; const [a, b] = p.cap[key], u = seg(t, t0, t1), k = e ? e(u) : u; this.put(p, lerp(a, x, k), lerp(b, y, k)); return true; }
@@ -223,11 +223,11 @@ class Stage {
   }
   // Too close to call: hold the result, show it again twice in slow motion, then the decision
   upstairs(ev, tE, man, pair = []) {
-    const play = this.script, d = this.d0, lead = .8, one = 1.9, RV = lead + one + 3.3, back = .62; this.dur += RV; this.tell += RV; this.revEnd = tE + RV; let n = -1;
+    const play = this.script, d = this.d0, lead = .8, one = 1.9, cu = 2.8, RV = lead + one + cu + 3.5, back = .62; this.dur += RV; this.tell += RV - 1.8; this.revEnd = tE + RV; let n = -1;
     this.script = t => {
       if (t < tE) return play(t); if (t >= tE + RV) { if (this.rev) { this.rev = null; this.ref.hid = false; for (const p of this.P.flat()) p.hid = false; } return play(t - RV); }
-      const a = t - tE, k = a < lead ? -1 : Math.min(1, Math.floor((a - lead) / one)), u = a < lead ? 1 : Math.min(1, (a - lead - k * one) / (one * .82)); if (!this.rev) { this.onRef?.(ev); this.refAt = [this.X(96), clamp(ev.y1, 12, 48)]; }
-      if (k !== n) { n = k; man.cap.fx = null; if (k >= 0) this.wipe = .22; } this.refPose = 'sig'; this.rev = { why: ev.ref, n: k, wait: k === 1 && a > lead + one + 2.1, a, v: clamp((a - lead - one) / 2.1, 0, 1), ok: ev.type === 'try', s: man.s, m: man.i * 3 + man.s, flip: (ev.y1 - 30) * this.fwd(man.s) * (this.camera === 'end' ? this.fwd(0) * this.fwd(man.s) : 1) > 0 }; play(tE - .001 - back * (1 - u));
+      const a = t - tE, b = a - lead - one, k = a < lead ? -1 : b < 0 ? 0 : b < cu ? 1 : 2, u = k ? 1 : Math.min(1, (a - lead) / (one * .82)); if (!this.rev) { this.onRef?.(ev); this.refAt = [this.X(96), clamp(ev.y1, 12, 48)]; }
+      if (k !== n) { n = k; man.cap.fx = null; if (k >= 0) this.wipe = .22; } this.refPose = 'sig'; this.rev = { why: ev.ref, n: k, a, b: b - cu, v: clamp((a - lead - one) / 2.1, 0, 1), ok: ev.type === 'try', s: man.s, m: man.i * 3 + man.s, flip: (ev.y1 - 30) * this.fwd(man.s) * (this.camera === 'end' ? this.fwd(0) * this.fwd(man.s) : 1) > 0 }; play(tE - .001 - back * (1 - u));
       man.pose = 'dive'; const near = this.P.flat().filter(p => p !== man).map(p => [Math.hypot(p.x - man.x, p.y - man.y) + (pair.includes(p) ? -90 + pair.indexOf(p) : p.s === man.s ? 9 : 0), p]).sort((a, b) => a[0] - b[0]), F = this.fwd(0), mx = man.nx ?? man.x, my = man.ny ?? man.y; this.ref.hid = true;
       near.forEach(([q, p], j) => { const g = p.pose; if (j < 2) { const sg = j ? -1 : 1; const o = Math.max(0, 1 - u * 1.9) * (k < 0 ? 0 : 1); this.put(p, ...(this.end3 ? [mx + F * (1.5 + o * 2), clamp(my + sg * (1.7 + o * 3), .6, 59.4)] : [mx + sg * 1.5 - d * .6 + d * o * 4, Math.max(.4, my - 1.5 - o * 1.5)])); p.pose = 'grab'; p.hid = false; } else { this.put(p, p.x, p.y); p.pose = g; p.hid = Math.hypot(p.x - mx, p.y - my) < 7; } }); this.focus = [man.nx ?? man.x, man.ny ?? man.y]; this.zoomTo = k < 0 ? 1.5 : 2.3;
     };
@@ -241,10 +241,8 @@ class Stage {
     const arm = (p, kit) => { const [a, b] = p, m = [lerp(a[0], b[0], .42), lerp(a[1], b[1], .42)]; limb(p, 30, SKIN); limb([a, m], 40, kit.a); limb([[lerp(a[0], b[0], .4), lerp(a[1], b[1], .4)], [lerp(a[0], b[0], .44), lerp(a[1], b[1], .44)]], 40, kit.b); };
     const hand = (x, y, a, open = 1) => { c.save(); c.translate(x, y); c.rotate(a); for (let i = 0; i < 4; i++) { const r = (i - 1.5) * .3 * open; c.save(); c.rotate(r); c.beginPath(); c.moveTo(10, 0); c.lineTo(36 - Math.abs(i - 1.5) * 4, 0); c.strokeStyle = INK; c.lineWidth = 17; c.stroke(); c.strokeStyle = SKIN; c.lineWidth = 10; c.stroke(); c.restore(); } shape(() => c.ellipse(0, 0, 21, 19, 0, 0, 7), SKIN); c.restore(); };
     const shadow = (x, y, w) => { c.fillStyle = 'rgba(15,40,20,.34)'; c.beginPath(); c.ellipse(x, y, w, w * .2, 0, 0, 7); c.fill(); }, puff = (x, y, a, col) => { if (a <= .12 || a >= 1) return; c.fillStyle = col; c.globalAlpha = 1 - a; for (let i = 0; i < 9; i++) { const g = Math.PI * (i + .5) / 9; c.beginPath(); c.arc(x - Math.cos(g) * (18 + a * 52), y - Math.sin(g) * a * 40, 6 - a * 4, 0, 7); c.fill(); } c.globalAlpha = 1; };
-    const ring = (x, y, r) => { if (v < .84) return; const g = Math.min(1, (v - .84) / .1); c.beginPath(); c.arc(x, y, r * (1.5 - g * .5) + Math.sin(t * 8) * 1.5, 0, 7); c.strokeStyle = INK; c.lineWidth = 9; c.stroke(); c.strokeStyle = ok ? '#8ee06a' : '#ff6a4d'; c.lineWidth = 5; c.stroke(); };
     // blurry crowd
     c.fillStyle = this.night ? '#1c2450' : '#56688f'; c.fillRect(-400, -400, 1200, 700); for (let i = 0; i < 90; i++) { c.fillStyle = [A.a, D.a, '#fff6e4', A.b, '#ffc629'][(i * 7) % 5]; c.globalAlpha = .4; c.beginPath(); c.arc(-60 + (i * 53) % 520, 4 + (i * 31) % 92, 11, 0, 7); c.fill(); } c.globalAlpha = 1;
-    let cap = '';
     if (q.why === 'touch') {
       // sideline on the left, goal line across, corner post where they meet
       const side = y => 128 - (y - 96) * .36; c.fillStyle = '#4eae4c'; c.fillRect(-400, 96, 1200, 400); c.fillStyle = '#3d8f45'; c.beginPath(); c.moveTo(-400, 96); c.lineTo(side(96), 96); c.lineTo(side(330), 330); c.lineTo(-400, 330); c.fill(); c.fillStyle = A.a; c.globalAlpha = .35; c.beginPath(); c.moveTo(side(96), 96); c.lineTo(800, 96); c.lineTo(800, 172); c.lineTo(side(172), 172); c.fill(); c.globalAlpha = 1;
@@ -255,7 +253,7 @@ class Stage {
       limb([[196, 84], [lerp(168, 150, fd), lerp(112, 140, fd)], [fx + 12, fy - 16]], 24, SKIN); limb([[lerp(168, 156, fd), lerp(118, 150, fd)], [fx + 12, fy - 16]], 24, A.a); limb([[200, 82], [lerp(178, 168, fd), lerp(102, 116, fd)]], 36, A.s === A.a ? '#ffffff' : '#ffffff');
       c.save(); c.translate(fx, fy); c.rotate(ok ? .5 : .5 * (1 - fd)); shape(() => { c.moveTo(18, -14); c.quadraticCurveTo(-4, -16, -30, -2); c.quadraticCurveTo(-38, 8, -26, 9); c.lineTo(20, 9); c.quadraticCurveTo(27, -4, 18, -14); }, BOOT); c.fillStyle = '#fff'; for (const i of [-22, -8, 6, 17]) c.fillRect(i, 9, 5, 5); c.restore();
       shape(() => c.roundRect(182, 40, 92, 58, 24), A.a, 5); c.fillStyle = A.b; c.fillRect(214, 43, 15, 52); arm([[250, 66], [bx - 22, by - 24]], A); ball(c, bx, by, 27, .25); hand(bx - 16, by - 19, .7);
-      if (!ok) puff(fx, 222, (v - .55) / .4, '#ffffff'); else puff(bx, 160, (v - .6) / .4, '#6fc665'); ring(ok ? fx : fx - 4, ok ? fy - 2 : fy, 46); cap = ok ? 'Boot off the ground, ball down' : 'Boot on the line';
+      if (!ok) puff(fx, 222, (v - .55) / .4, '#ffffff'); else puff(bx, 160, (v - .6) / .4, '#6fc665');
     } else {
       const g = 196; c.fillStyle = '#4eae4c'; c.fillRect(-400, g - 22, 1200, 400); c.fillStyle = '#58b853'; c.fillRect(-400, g + 18, 1200, 30); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(46, g - 22); c.lineTo(70, g - 22); c.lineTo(52, 330); c.lineTo(6, 330); c.fill();
       const held = q.why === 'held', dn = s2(.08, .6), loose = !held && !ok ? s2(.5, .95) : 0, rest = held && !ok ? g - 51 : g - 23; let bx = lerp(168, 214, dn), by = lerp(70, rest, dn); const hx = bx, hy = by; if (loose) { bx += loose * 78; by = lerp(g - 46, g - 23, loose ** 2) - Math.sin(loose * 3.14) * 16; }
@@ -269,10 +267,32 @@ class Stage {
       if (!held) { const r = s2(.2, .52), X = ok ? 120 : 138, Y = ok ? hhy - 42 : hhy - 38; arm([[lerp(330, 292, r), 14], [lerp(260, X + 24, r), lerp(40, Y, r)]], D); hand(lerp(244, X + 8, r), lerp(46, Y + 10, r), 2.5, .8); }
       hand(hx - 24, hhy - 14 + (loose ? 6 : 0), loose ? .1 : .45, loose ? 1.25 : 1);
       if (held && !ok) { c.fillStyle = 'rgba(29,26,38,.0)'; } c.strokeStyle = '#3d9a42'; c.lineWidth = 3.5; for (let i = 0; i < 64; i++) { const x = -60 + i * 8.4, near = Math.abs(x - bx) < 40 && by > g - 28; c.beginPath(); c.moveTo(x, g + 7); c.lineTo(x + (near ? (x < bx ? -7 : 7) : (i % 3 - 1) * 3), g + 7 - (near ? 4 : 11 + i * 7 % 6)); c.stroke(); }
-      if (ok) puff(bx, g, (v - .6) / .38, '#8ed97f'); ring(held && !ok ? 216 : loose ? lerp(hx + 8, bx, .5) : bx, held && !ok ? g - 14 : loose ? g - 36 : g - 16, held && !ok ? 44 : loose ? 62 : 50); cap = held ? ok ? 'Ball on the grass' : 'Hand under the ball' : ok ? 'Hand on the ball, ball on the grass' : 'Lost it before the grass';
+      if (ok) puff(bx, g, (v - .6) / .38, '#8ed97f');
     }
     c.restore();
-    if (v > .9) { c.font = `${clamp(W * .048, 17, 28)}px "Lilita One",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(cap).width + 28, h = clamp(W * .09, 34, 50), y = H0 - h * .5 - 9; c.fillStyle = ok ? '#8ee06a' : '#ff6a4d'; c.strokeStyle = INK; c.lineWidth = 3.5; c.beginPath(); c.roundRect(W / 2 - w / 2, y - h / 2, w, h, h / 2); c.fill(); c.stroke(); c.fillStyle = INK; c.fillText(cap, W / 2, y + 1); }
+  }
+  // Up to the big screen at the ground for the decision
+  bigScreen(W, H, q) {
+    const c = this.c, b = q.b, t = this.t, k = Math.max(W / 390, H / 340), e = clamp(b / 1, 0, 1), pan = e * e * (3 - 2 * e), on = b > 1.7, A = this.T[q.s].kit, D = this.T[1 - q.s].kit;
+    c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip(); c.translate(W / 2, H / 2); const z = 1 + .05 * clamp((b - 1) / 2.2, 0, 1); c.scale(k * z, k * z); c.translate(-195, -170 - (1 - pan) * 250); c.lineJoin = 'round';
+    // under the roof: girders, lights, the back of the stand
+    let g = c.createLinearGradient(0, -60, 0, 260); g.addColorStop(0, '#0d0e1c'); g.addColorStop(1, '#23263f'); c.fillStyle = g; c.fillRect(-300, -200, 1000, 900); c.strokeStyle = '#31355a'; c.lineWidth = 6; for (let i = -3; i < 9; i++) { c.beginPath(); c.moveTo(i * 70 - 30, -60); c.lineTo(i * 62 + 10, 60); c.stroke(); } c.lineWidth = 9; c.beginPath(); c.moveTo(-300, 30); c.lineTo(700, 44); c.stroke();
+    for (const [x, y] of [[-18, 92], [18, 74], [372, 76], [408, 96]]) { g = c.createRadialGradient(x, y, 0, x, y, 26); g.addColorStop(0, '#fffdf0'); g.addColorStop(.22, 'rgba(255,250,215,.9)'); g.addColorStop(1, 'rgba(255,250,215,0)'); c.fillStyle = g; c.fillRect(x - 26, y - 26, 52, 52); }
+    const led = (s, col, x, y, w, h) => { // text made of little lamps
+      const key = s + w, M = this.leds ??= {}; if (!M[key]) { const o = document.createElement('canvas'), nx = o.width = Math.round(w / 2.6), ny = o.height = Math.round(h / 2.6), p = o.getContext('2d', { willReadFrequently: true }); let f = ny * 1.06; p.font = `italic 900 ${f}px Georgia,"Times New Roman",serif`; const m = p.measureText(s).width; if (m > nx * .92) f *= nx * .92 / m; p.font = `italic 900 ${f}px Georgia,"Times New Roman",serif`; p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillStyle = '#fff'; p.fillText(s, nx / 2, ny * .54); p.strokeStyle = '#fff'; p.lineJoin = 'round'; p.lineWidth = Math.max(1.6, f * .07); p.strokeText(s, nx / 2, ny * .54); const a = p.getImageData(0, 0, nx, ny).data, L = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (a[(j * nx + i) * 4 + 3] > 120) L.push([i, j]); M[key] = L; o.width = o.height = 0; }
+      c.beginPath(); for (const [i, j] of M[key]) c.rect(x + i * 2.6, y + j * 2.6, 2.6, 2.6); c.save(); c.globalAlpha = .55; c.fillStyle = col; c.fill(); c.restore(); c.beginPath(); for (const [i, j] of M[key]) c.rect(x + i * 2.6 + .25, y + j * 2.6 + .25, 2.1, 2.1); c.fillStyle = col; c.fill(); };
+    // the screen
+    const X = 50, Y = 66, w = 290, h = 168; if (on) { g = c.createRadialGradient(195, 165, 40, 195, 165, 260); g.addColorStop(0, q.ok ? 'rgba(70,255,140,.34)' : 'rgba(255,70,60,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-120, -100, 640, 520); }
+    c.fillStyle = '#15172b'; c.strokeStyle = INK; c.lineWidth = 5; for (const x of [X + 38, X + w - 62]) { c.fillRect(x, Y + h, 24, 90); c.strokeRect(x, Y + h, 24, 90); } c.beginPath(); c.roundRect(X - 13, Y - 13, w + 26, h + 26, 8); c.fillStyle = '#3a3f63'; c.fill(); c.stroke(); c.fillStyle = '#05060d'; c.fillRect(X, Y, w, h);
+    c.fillStyle = '#e8432e'; c.fillRect(X + 8, Y + 8, w - 16, 34); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '24px "Lilita One",sans-serif'; c.fillText('BIG KEV’S TYRES', 195, Y + 26.5);
+    if (!on) { if (Math.sin(t * 8) > -.35) led('DECISION', '#ffc629', X + 14, Y + 66, w - 28, 62); } else if (b - 1.7 > .5 || Math.sin(b * 55) > -.2) led(q.ok ? 'TRY' : 'NO TRY', q.ok ? '#3dff8a' : '#ff4b3e', X + 8, Y + 54, w - 16, 102);
+    c.fillStyle = 'rgba(0,0,0,.1)'; for (let y = Y; y < Y + h; y += 5.2) c.fillRect(X, y, w, 1.1);
+    // signs on the stand, then the crowd underneath
+    c.save(); c.translate(-40, 176); c.rotate(-.05); c.fillStyle = '#1f7f8c'; c.fillRect(-120, 0, 190, 40); c.restore(); c.fillStyle = '#ffc629'; c.fillRect(356, 176, 220, 34); c.fillStyle = INK; c.font = '20px "Lilita One",sans-serif'; c.textAlign = 'left'; c.fillText('HOT CHIPS', 364, 194); c.fillStyle = '#4a4f78'; c.fillRect(-300, 262, 1000, 9);
+    const cols = [A.a, A.b, D.a, D.b, '#fff6e4', '#39405e', '#8d93b0']; for (let r = 0; r < 15; r++) for (let i = -4; i < 25; i++) { const n = ((i + 9) * 73 + r * 131) % 97, s = 9 + r * .5, x = i * 19 + (r % 2) * 9.5 - 12 + n % 5, mine = n % 7 < 2 || (n % 7 > 3 && n % 2), up = on && (q.ok ? mine : n % 7 === 2 || n % 7 === 3), y = 282 + r * 29 - (up ? Math.abs(Math.sin(t * 8 + n)) * 9 : 0); c.fillStyle = cols[n % 7]; c.fillRect(x - s, y, s * 2, 32); c.fillStyle = SKIN; c.beginPath(); c.arc(x, y - s * .45, s * .68, 0, 7); c.fill(); c.fillStyle = HAIR[n % 5]; c.beginPath(); c.arc(x, y - s * .62, s * .7, 3.1, 6.3); c.fill(); if (up) { c.strokeStyle = SKIN; c.lineWidth = 5; c.beginPath(); c.moveTo(x - s, y + 4); c.lineTo(x - s * 1.25, y - s * 1.9); c.moveTo(x + s, y + 4); c.lineTo(x + s * 1.25, y - s * 1.9); c.stroke(); } } c.globalAlpha = 1;
+    c.fillStyle = 'rgba(10,11,34,.42)'; c.fillRect(-300, 271, 1000, 700);
+    if (on) for (let i = 0; i < 5; i++) { const n = Math.floor(t * 7) * 31 + i * 57; if (n % 3) continue; c.fillStyle = '#fff'; c.beginPath(); c.arc(n % 390, 276 + n * 7 % 70, 4, 0, 7); c.fill(); }
+    c.restore();
   }
   planKick(ev, d, X) {
     const go = ev.try || ev.deny, A = this.A, D = this.D, rx = X(ev.x0), ry = ev.y0, ruck = this.ruck(ev, rx, ry, d), T0 = this.Truck, K = A[ev.who], k = ev.kind, back = k === 'chip' ? 5 : k === 'grubber' ? 6 : k === 'bomb' ? 9 : 11, ks = ry > 30 ? -1 : 1, kx = rx - d * back, ky = ry + ks * 5, tc = T0 + .1 + Math.hypot(back, 5) / 22, tk = tc + .42;
@@ -568,8 +588,8 @@ class Stage {
     }
     if (this.wipe) { c.fillStyle = `rgba(255,246,228,${this.wipe * 4})`; c.fillRect(-9, -9, W + 18, H + 18); }
     if (this.rev) { // the big screen
-      const q = this.rev, z = clamp(W * .062, 21, 40), y = H - z * 2.5; if (q.n === 1) this.closeUp(W, y, q); c.fillStyle = 'rgba(12,10,26,.9)'; c.fillRect(0, y, W, z * 2.5); c.fillStyle = '#c6f135'; c.fillRect(0, y, W, 4); c.textAlign = 'left'; c.font = `${z * .78}px "Lilita One",sans-serif`; c.fillText('VIDEO REF', 14, y + z * .78); c.fillStyle = '#fff'; c.font = `${z}px "Lilita One",sans-serif`; c.fillText({ held: 'Did he get it down?', touch: 'Was he in touch?', knock: 'Did he lose it?', ground: 'Did he ground it?' }[q.why], 14, y + z * 1.78, W - 28);
-      c.textAlign = 'right'; c.font = `${z * .7}px "Lilita One",sans-serif`; c.fillStyle = Math.sin(q.a * 9) > 0 ? '#ffc629' : '#a88a2a'; c.fillText(q.wait ? 'DECISION PENDING' : q.n < 0 ? 'CHECKING' : q.n ? 'CLOSE-UP' : 'REPLAY', W - 14, y + z * .78); c.textAlign = 'center';
+      const q = this.rev, z = clamp(W * .062, 21, 40), y = H - z * 2.5; if (q.n === 2) return this.bigScreen(W, H, q); if (q.n === 1) this.closeUp(W, y, q); c.fillStyle = 'rgba(12,10,26,.9)'; c.fillRect(0, y, W, z * 2.5); c.fillStyle = '#c6f135'; c.fillRect(0, y, W, 4); c.textAlign = 'left'; c.font = `${z * .78}px "Lilita One",sans-serif`; c.fillText('VIDEO REF', 14, y + z * .78); c.fillStyle = '#fff'; c.font = `${z}px "Lilita One",sans-serif`; c.fillText({ held: 'Did he get it down?', touch: 'Was he in touch?', knock: 'Did he lose it?', ground: 'Did he ground it?' }[q.why], 14, y + z * 1.78, W - 28);
+      c.textAlign = 'right'; c.font = `${z * .7}px "Lilita One",sans-serif`; c.fillStyle = Math.sin(q.a * 9) > 0 ? '#ffc629' : '#a88a2a'; c.fillText(q.n < 0 ? 'CHECKING' : q.n ? 'CLOSE-UP' : 'REPLAY', W - 14, y + z * .78); c.textAlign = 'center';
     }
     if (this.count != null && !this.rev) { const z = clamp(W * .075, 26, 52), red = this.count === 'SIREN'; c.font = `${z}px "Lilita One",sans-serif`; const w = c.measureText(this.count).width + z * .8; c.fillStyle = red && Math.sin(this.t * 20) > 0 ? '#ffc629' : '#d93a26'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(W / 2 - w / 2, 58, w, z * 1.25, 10); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.fillText(this.count, W / 2, 58 + z * .68); }
     for (const f of this.fx) { const k = f.a < .16 ? f.a / .16 * 1.12 : 1, z = Math.min(W * .15, H * .2, 92); c.save(); c.globalAlpha = f.a > 1.45 ? (1.7 - f.a) * 4 : 1; c.translate(W / 2, H * .3); c.rotate(-.05); c.scale(k, k); c.font = `${z}px "Lilita One",sans-serif`; c.lineJoin = 'round'; c.lineWidth = z * .2; c.strokeStyle = INK; c.strokeText(f.t, 0, 0, W * .9); c.fillStyle = f.kind === 'hit' ? '#ff6a4d' : f.side === 1 ? '#ffffff' : '#ffc629'; c.fillText(f.t, 0, 0, W * .9); c.restore(); }
