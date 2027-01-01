@@ -65,6 +65,7 @@ const WHY = {
 };
 const DEFY = { 1: 4, 2: 12, 6: 18, 10: 23, 7: 28, 9: 33, 11: 38, 5: 43, 3: 48, 4: 56 };
 const lanes = (y, y0) => Object.keys(DEFY).map(Number).sort((a, b) => Math.abs(DEFY[a] + (y0 - DEFY[a]) * .12 - y) - Math.abs(DEFY[b] + (y0 - DEFY[b]) * .12 - y));
+const LID = 0.89, LID2 = 0.93; // keeps scoring near 47 points a game: all games, and games where every play is called
 const MAN = 5; // what an extra man is worth
 const FORM = 1.1; // how much a side's level moves from game to game
 const FWD = [7, 9, 10, 11, 12, 8];
@@ -285,6 +286,7 @@ class Match {
     const s = this.poss, P = PLAYS[o.k], tempo = { slow: -1, mid: 0, fast: 1 }[this.T[s].tac.tempo], d = clamp(this.diff(s, P.cls) + this.fresh(o.k) + (this.T[s].xiii[o.c].r - this.U[s].all) * .15, -13, 13);
     const pen = o.k === 'off' ? 0 : .028, err = clamp((P.e + tempo * .012 - d * .0012) * WXE[this.wx].err * (['spread', 'rspr', 'wing'].includes(o.k) ? WXE[this.wx].wide : 1), .008, .32), brk0 = clamp(P.b + d * .0017 + tempo * .012, .01, .32), far = clamp((62 + d - (100 - this.pos)) / 40, 0, 1), tf = 1 - (1 - far) * .7;
     let brk = brk0 * WXE[this.wx].brk, close = this.pos > 77 ? clamp(P.tr * .85 + d * .0045 + tempo * .008, .04, .42) * (.4 + .6 * WXE[this.wx].brk) : 0; const bh = clamp(P.bh + (this.U[1 - s].middle - 87) * .004 - d * .001, .005, .1), sh = d * .1 + tempo * .5;
+    const lid = LID * (this.vs || (this.coach && this.ctl === 'every') ? LID2 : 1); brk *= lid; close *= lid;
     if (this.gp && o.k !== 'off') { brk *= .2; close *= .2; } // tired legs, packed defence
     const p8 = clamp((P.hi + sh - P.x) / (P.hi - P.lo), 0, 1), q = { d, sh, pen, err, brk: brk * (1 - tf), long: brk * tf, close, bh }; q.try = q.long + close; q.run = Math.max(0, 1 - pen - err - brk - close - bh);
     q.x = this.pos + P.x > 96 ? 0 : P.x; q.adv = brk + close + q.run * p8; return q;
