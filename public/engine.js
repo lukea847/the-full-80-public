@@ -72,7 +72,7 @@ class Match {
   // vs: two human coaches. Each phone puts its own side first; mir marks the phone that is flipped, so coin tosses agree.
   constructor(a, b, coach, vs) {
     this.vs = !!vs; this.mir = vs?.mir ? 1 : 0;
-    this.T = [a, b].map(t => { const mk = p => ({ ...p, b: p.r + (t.boost || 0) - (100 - (t.fit?.[p.n] ?? 100)) * .08, e: 100, min: 0, c: t.cap === p.n, kk: t.kicker === p.n }); return { ...t, xiii: t.xiii.map(mk), bench: (t.bench || []).map(mk), ic: 0, last: -9 }; }); this.notes = []; this.wx = 'fine'; this.hurtL = []; this.low = [0, 0]; this.maxDef = [0, 0]; this.ht = null; this.lastPts = 0; this.coach = !!coach; this.ctl = 'big'; this.hist = [[], []]; this.form = [gauss() * FORM, gauss() * FORM]; if (this.mir) this.form.reverse(); this.score = [0, 0]; this.clock = 0; this.half = 1; this.tries = [{}, {}]; this.gk = [{}, {}]; this.fgs = [[], []];
+    this.T = [a, b].map(t => { const mk = p => ({ ...p, b: p.r + (t.boost || 0) - (100 - (t.fit?.[p.n] ?? 100)) * .08, e: 100, min: 0, c: t.cap === p.n, kk: t.kicker === p.n }); return { ...t, xiii: t.xiii.map(mk), bench: (t.bench || []).map(mk), ic: 0, last: -9 }; }); this.notes = []; this.wx = 'fine'; this.hurtL = []; this.low = [0, 0]; this.maxDef = [0, 0]; this.ht = null; this.lastPts = 0; this.coach = !!coach; this.ctl = 'every'; this.hist = [[], []]; this.form = [gauss() * FORM, gauss() * FORM]; if (this.mir) this.form.reverse(); this.score = [0, 0]; this.clock = 0; this.half = 1; this.tries = [{}, {}]; this.gk = [{}, {}]; this.fgs = [[], []];
     this.st = [0, 1].map(() => ({ sets: 0, done: 0, m: 0, err: 0, lb: 0, bh: 0, t: 0, g: 0, ga: 0, pt: 0, terr: 0, tk: 0, mt: 0, of: 0, km: 0, pen: 0, cs: 0, fd: 0 }));
     this.asks = 0; this.y = 30; this.state = 'out'; this.poss = this.toss(); this.first = this.poss; this.upkeep();
   }
@@ -135,7 +135,11 @@ class Match {
     const s = this.poss, t = this.tries[s], n = this.T[s].xiii[c].n; t[n] = (t[n] || 0) + 1;
     this.score[s] += 4; this.st[s].t++; this.complete(s); this.state = 'conv'; this.tryY = this.y; this.pos = 100;
   }
-  step(ans) { const c0 = this.clock, h0 = this.half, p = this.next(ans); if (!this.sim) this.track(); if (p) { p.c0 = p.type === 'half' || p.type === 'full' ? this.lim2(h0) : c0; p.c1 = Math.max(p.c0, this.clock); p.fl = h0 === 2; p.h = h0; if (p.type === 'choice' && !p.rep && !p.live && !['kickoff', 'dropout', 'drop20'].includes(this.state)) p.at = { side: this.poss, x: this.pos, y: this.y, fs: !!this.fs, kr: this.kr, ptb: this.prevOK && !this.tap ? this.lastC : null, fl: h0 === 2 }; } return p; }
+  step(ans) {
+    const c0 = this.clock, h0 = this.half, p = this.next(ans); if (!this.sim) this.track(); if (p) { p.c0 = p.type === 'half' || p.type === 'full' ? this.lim2(h0) : c0; p.c1 = Math.max(p.c0, this.clock);
+      // sir 1: the siren sounds on this one. sir 2: it has already gone. A play that runs the clock out but leaves the ball live ends right on time, and the siren comes next.
+      if (this.sir) { p.sir ??= this.sir; this.sir = 2; } else if (!this.gp && h0 === this.half && this.clock >= this.lim && !['choice', 'injury'].includes(p.type)) { if (this.state === 'live' && !this.ext && p.c0 < this.lim) p.c1 = this.lim; else { p.sir = 1; this.sir = 2; if (p.c0 < this.lim) p.c1 = Math.max(p.c1, this.lim + (this.lim - p.c0) * .7); } }
+      p.fl = h0 === 2; p.h = h0; if (p.type === 'choice' && !p.rep && !p.live && !['kickoff', 'dropout', 'drop20'].includes(this.state)) p.at = { side: this.poss, x: this.pos, y: this.y, fs: !!this.fs, kr: this.kr, ptb: this.prevOK && !this.tap ? this.lastC : null, fl: h0 === 2 }; } return p; }
   lim2(h) { return this.gp ? this.clock : h === 1 ? 40 : 80; }
   next(ans) {
     if (this.over) return null;
@@ -145,8 +149,10 @@ class Match {
     if (this.state === 'break') { this.state = 'out'; if (this.coach) return { type: 'interval', txt: this.htxt }; return this.next(); }
     if (this.gp) { if (this.score[0] !== this.score[1]) { this.over = true; return { type: 'full', big: 'Full-time', txt: 'Golden point drama! What a finish.' }; } if (this.clock >= 90 && !this.final) { this.over = true; return { type: 'full', big: 'Full-time', txt: 'Ten more minutes and nobody could find a point. It is a draw.' }; } }
     if (this.state === 'conv') return this.goal('conv');
-    // Law 7.3: once the siren has gone, play ends at the next tackle or dead ball. Only a penalty extends it.
-    if (!this.gp && this.clock >= this.lim && !this.ext) {
+    // The siren doesn't stop play. If the ball is live, they play on until the next tackle, error or score. Only a penalty extends it.
+    if (!this.gp && !this.ext && !this.sir && this.clock >= this.lim && this.state === 'live') this.sir = 1;
+    if (!this.gp && this.clock >= this.lim && !this.ext && !(this.state === 'live' && (this.sir === 1 || this.kr != null))) {
+      this.sir = 0;
       if (this.half === 1) {
         this.ht = [...this.score]; this.half = 2; this.clock = 40; this.lc = 40; this.T.forEach(t => [...t.xiii, ...t.bench].forEach(p => p.e = Math.min(100, p.e + 12))); this.state = 'break'; this.poss = 1 - this.first; const o = this.T[1], old = o.tac.att;
         let txt = 'Oranges are out. Time to talk.';
@@ -156,7 +162,7 @@ class Match {
       if (this.score[0] !== this.score[1]) { this.over = true; return { type: 'full', big: 'Full-time', txt: `${this.T[0].name} ${this.score[0]}, ${this.T[1].name} ${this.score[1]}.` }; }
       this.gp = true; this.state = 'kickoff'; this.poss = this.toss(); return { type: 'gp', big: 'Golden point', txt: `All square after 80. ${this.T[this.poss].name} will receive. Next score wins it.` };
     }
-    if (this.hiaQ?.length && !this.sim && this.clock >= this.hiaQ[0].back && this.state === 'live' && !this.fs && !this.tap && this.kr == null) return this.hiaBack();
+    if (this.hiaQ?.length && !this.sim && this.clock >= this.hiaQ[0].back && !this.sir && this.state === 'live' && !this.fs && !this.tap && this.kr == null) return this.hiaBack();
     if (this.state === 'scrum') return this.scrum();
     if (this.state === 'tap20') { this.state = 'live'; this.pos = 20; this.y = 30; this.tk = -1; this.prev = null; this.prevOK = false; this.tap = true; return { type: 'mark', side: this.poss, x0: 20, x1: 20, y1: 30, txt: `${this.T[this.poss].name} restart with a tap on the 20. Seven tackles.` }; }
     if (['kickoff', 'dropout', 'drop20'].includes(this.state)) return this.restart(this.state);
@@ -166,7 +172,7 @@ class Match {
   shortOdds(K) { const win = clamp(.21 + (this.U[K].edge - this.U[1 - K].edge) * .008 + (this.T[K].xiii[6].r - 87) * .004, .08, .34), pen = .09; return { win, pen, lose: 1 - win - pen }; }
   restart(kind, how) {
     const s = this.poss, K = 1 - s, base = { kickoff: 50, dropout: 0, drop20: 20 }[kind], q = this.shortOdds(K), good = clamp(.5 + (this.T[K].xiii[kickerOf(this.T[K].xiii)].r - 87) * .012, .25, .75), m = this.score[K] - this.score[s], late = this.clock > 68;
-    if (!how && this.hum(K) && (this.ctl === 'every' || (late && m < 0)))
+    if (!how && this.hum(K))
       return this.ask({ kickoff: 'Your kick-off', dropout: 'Goal-line drop-out', drop20: '20-metre drop-out' }[kind], `${this.clockText()}, you ${this.scoreLine()}`, [{ k: 'long', t: 'Kick it long', who: kind === 'dropout' ? 'Clear the danger' : 'Pin them back', rows: [[{ kickoff: 'Held inside 25', dropout: 'Out past 40', drop20: 'Held in own half' }[kind], good]] }, { k: 'short', t: kind === 'kickoff' ? 'Short kick-off' : 'Short drop-out', who: 'Just over 10 m, and contest it', rows: [['Win it', q.win], ['Lose it', q.lose], ['Penalty', q.pen]] }], a => this.restart(kind, a), '', undefined, K);
     how ??= R() < (kind === 'dropout' ? (m < 0 && late ? .5 : .12) : m < 0 && this.clock > 73 ? .6 : .02) ? 'short' : 'long';
     this.state = 'live'; const y = rnd(14, 46), hf = pick([5, 6]), pr = pick([7, 9]); const ev = o => ({ type: 'kickoff', kind, side: s, k0: 100 - base, y1: y, how, ...o }); const nk = this.nm(K, kickerOf(this.T[K].xiii));
@@ -189,7 +195,7 @@ class Match {
   touchOdds() { return clamp(.93 + (this.T[this.poss].xiii[6].r - 87) * .005, .82, .98); }
   penChoice() {
     const s = this.poss, T = this.T[s], human = this.hum(s) && !this.autoSet, m = this.score[s] - this.score[1 - s], two = this.pos >= 50, act = a => { if (a === 'two') { this.ext = false; return this.goal('pen'); } if (a === 'touch') return this.touchKick(); this.state = 'live'; return this.tackle(); };
-    if (human && (this.ctl === 'every' || this.pos > 55)) {
+    if (human) {
       const o = [{ k: 'tap', t: 'Tap and go', who: 'Play it from here', rows: [['Try this set', this.setOdds()]] }];
       if (this.pos < 88) { const to = Math.min(this.pos + 32, 90), p0 = this.pos, y0 = this.y; this.pos = to; this.y = this.y < 30 ? 9 : 51; const t = this.setOdds(); this.pos = p0; this.y = y0; o.push({ k: 'touch', t: 'Kick for touch', who: `Tap again about ${Math.round(100 - to)} m out`, rows: [['Finds touch', this.touchOdds()], ['Then a try', t]] }); }
       if (two) o.push({ k: 'two', t: 'Take the two', who: `${T.xiii[kickerOf(T.xiii)].n}, ${Math.round(100 - this.pos)} m out`, rows: [['Goal', this.goalOdds('pen')], ['Miss', 1 - this.goalOdds('pen')]] });
@@ -265,7 +271,7 @@ class Match {
   }
   kk() { return this.prev === 6 ? 5 : 6; }
   setOdds() { // play this set out many times to estimate the chance of a try
-    let t = 0; const n = 300; for (let i = 0; i < n; i++) { const m = Object.assign(Object.create(Match.prototype), this, { coach: false, sim: true, wait: null, score: [...this.score], hist: this.hist.map(h => [...h]), tries: [{}, {}], gk: [{}, {}], fgs: [[], []], st: this.st.map(x => ({ ...x })) }), s = m.poss, b = m.score[s]; let g = 0; m.gk = [{}, {}]; m.fgs = [[], []]; while (m.poss === s && m.state === 'live' && g++ < 40) { if (m.wait) { const w = m.wait; m.wait = null; w(); } else m.tackle(); } if (m.score[s] >= b + 4) t++; } return t / n;
+    let t = 0; const n = 300; for (let i = 0; i < n; i++) { const m = Object.assign(Object.create(Match.prototype), this, { coach: false, sim: true, wait: null, score: [...this.score], hist: this.hist.map(h => [...h]), tries: [{}, {}], gk: [{}, {}], fgs: [[], []], st: this.st.map(x => ({ ...x })) }), s = m.poss, b = m.score[s]; let g = 0; m.gk = [{}, {}]; m.fgs = [[], []]; while (m.poss === s && m.state === 'live' && g++ < (this.clock >= this.lim && !this.gp ? 2 : 40)) { if (m.wait) { const w = m.wait; m.wait = null; w(); } else m.tackle(); } if (m.score[s] >= b + 4) t++; } return t / n;
   }
   // in the wet, sides keep it tighter
   autoPlay() { if (this.kr != null) { const q = R(); return q < .68 ? 'ret' : q < .87 ? 'wing' : 'rspr'; } const k = this.autoPlay1(); return k === 'spread' && R() < (this.wx === 'rain' ? .4 : this.wx === 'wind' ? .2 : 0) ? 'hit' : k; }
@@ -273,7 +279,7 @@ class Match {
   atkKick() { return this.pos >= 78 ? (this.kickAlt = !this.kickAlt) ? 'grubber' : 'bomb' : this.pos >= 62 ? 'bomb' : 'chip'; }
   tackle() {
     const s = this.poss; this.tk++; if (this.tk >= 6) return this.last();
-    if (this.hum(s) && this.ctl === 'every' && !this.autoSet) {
+    if (this.hum(s) && !this.autoSet) {
       if (this.kr != null) { const c = this.kr, o = ['ret', 'wing', 'rspr'].map(k => { const m = this.mk(k); return { k, m, t: k === 'wing' && c ? 'Pass to the fullback' : PLAYS[k].t, who: m.say, rows: this.rows(this.odds(m)), tag: '' }; }); this.wait = k => this.doPlay(this.autoSet ? this.mk(k) : (o.find(x => x.k === k) || o[0]).m); return { type: 'choice', by: s, play: 1, kr: 1, tk: this.tk, q: 'Zero tackle', sub: `${this.nm(s, c)} has it ${this.where()}`, o }; }
       const o = ['hit', 'two', 'spread', 'scoop'].map(k => { const m = this.mk(k), f = this.fresh(k); return { k, m, t: this.fs && k === 'scoop' ? 'Scoot from the scrum' : PLAYS[k].t, who: m.say, rows: this.rows(this.odds(m)), tag: f <= -1.5 ? 'They are onto it' : f >= 1.5 ? 'Set up nicely' : '' }; });
       if (this.tk >= 3) { o.push(this.kopt(this.atkKick())); if (this.pos <= 40 && this.pos >= 10) o.push(this.kopt('4020')); }
@@ -282,7 +288,8 @@ class Match {
       return { type: 'choice', by: s, play: 1, tk: this.tk, q: this.fs ? 'Off the scrum' : ['Zero tackle', '1st tackle', '2nd tackle', '3rd tackle', '4th tackle'][this.count], sub: `${this.clockText()}, ${this.where()}, you ${this.scoreLine()}`, o };
     }
     if (this.gp && this.kr == null && this.tk >= 1 && this.pos >= 60 && this.lastOdds('fg').good > .36) return this.exec('fg'); // golden point: get in range and snap
-    if (this.tk >= 3 && !this.gp && R() < .035) return this.exec(this.pos <= 40 && this.pos > 14 ? '4020' : this.atkKick());
+    if (this.sir && this.half === 2 && this.kr == null && this.pos >= 58 && [0, -1].includes(this.score[s] - this.score[1 - s]) && this.lastOdds('fg').good > .3) return this.exec('fg');
+    if (this.tk >= 3 && !this.gp && !this.sir && R() < .035) return this.exec(this.pos <= 40 && this.pos > 14 ? '4020' : this.atkKick());
     return this.doPlay(this.mk(this.autoPlay()));
   }
   // the count on the board: zero when they get it, first after the first tackle, then fifth and last
@@ -319,12 +326,12 @@ class Match {
       return Object.assign(this.ask('Offload on?', `${this.where()}, you ${this.scoreLine()}`, [{ k: 'yes', t: 'Offload it', who: `Pop it to ${this.nm(s, m.c)}`, rows: this.rows(this.odds(m)) }, { k: 'no', t: 'Hang on to it', who: 'Take the tackle', rows: [['Keep the ball', 1]] }], a => a === 'yes' ? this.doPlay(m) : this.step()), { live: 1 });
     };
   }
-  clockText() { return mmss(this.clock); }
+  clockText() { return mmss(this.gp ? this.clock : Math.min(this.clock, this.lim)); }
   scoreLine() { const m = this.score[0] - this.score[1]; return m > 0 ? `lead by ${m}` : m < 0 ? `trail by ${-m}` : 'are level'; }
   last() {
     this.complete(this.poss); const s = this.poss, m = this.score[s] - this.score[1 - s], late = this.clock > 72 || this.gp, pos = this.pos; this.st[s].done++; this.px = this.pos; this.py = this.y;
-    const D = 100 - pos, od = this.lastOdds('fg').good, end = this.clock > 70, fg = this.wantFG(m, od, D), every = this.ctl === 'every', on = this.coach && this.ctl !== 'off';
-    if (this.hum(s) && !this.autoSet && (every || (pos > 40 && (fg || late || this.vs || (this.asks < 7 && R() < .5))))) {
+    const D = 100 - pos, od = this.lastOdds('fg').good, end = this.clock > 70, fg = this.wantFG(m, od, D), on = this.coach && this.ctl !== 'off';
+    if (this.hum(s) && !this.autoSet) {
       const ks = [...(pos >= 55 ? ['fg'] : []), ...(pos <= 40 ? ['long', ...(pos >= 10 ? ['4020'] : []), 'chip', 'run'] : pos < 60 ? ['long', 'chip', 'bomb', 'run'] : ['bomb', 'grubber', 'run'])];
       return this.ask('5th and last', `${this.clockText()}, ${this.where()}, you ${this.scoreLine()}`, ks.map(k => this.kopt(k)), a => this.vs && pos > 60 ? this.guess(a) : this.exec(a), '', 1);
     }
@@ -343,7 +350,7 @@ class Match {
     if (this.pos < 55) return false; if (this.gp) return od > .12; const end = this.clock > 64; if (od < .34 || D > 40) return false;
     return (m === 0 && end) || ([6, 12].includes(m) && end && R() < .85) || (m === 18 && end && R() < .2) || ([1, 2, 3, 4, 5, 7, 8].includes(m) && this.clock > 73 && R() < .3) || (m === -1 && this.clock > 78 && R() < .4) || (m >= 0 && m < 19 && this.half === 1 && this.clock > 37.8 && R() < .5);
   }
-  auto(fg) { const k = this.T[this.poss].tac.kick; if (fg) return 'fg'; if (this.gp) return 'long'; if (this.pos < 58) return this.pos <= 40 && this.pos > 15 && R() < .07 ? '4020' : 'long'; if (R() < .4) return this.wx === 'rain' ? 'grubber' : this.wx === 'wind' ? 'bomb' : R() < .6 ? k : pick(['bomb', 'grubber', 'run']); return R() < .6 ? k : pick(['bomb', 'grubber', 'run']); }
+  auto(fg) { const k = this.T[this.poss].tac.kick; if (fg) return 'fg'; if (this.gp) return 'long'; if (this.sir && this.pos < 58) return R() < .75 ? 'run' : 'chip'; if (this.pos < 58) return this.pos <= 40 && this.pos > 15 && R() < .07 ? '4020' : 'long'; if (R() < .4) return this.wx === 'rain' ? 'grubber' : this.wx === 'wind' ? 'bomb' : R() < .6 ? k : pick(['bomb', 'grubber', 'run']); return R() < .6 ? k : pick(['bomb', 'grubber', 'run']); }
   exec(a, mul = 1, read) {
     const s = this.poss, o = 1 - s, ki = this.kk(), kk = this.nm(s, ki), pre = read ? 'You read it! ' : '', q = this.lastOdds(a, mul), pos = this.pos, dh = this.fs ? 6 : this.prev === 8 ? 12 : 8; this.px = pos; this.py = this.y; this.ext = false; this.tick(.55); const r = R(), far = this.st[s];
     const ev = x => this.play({ type: 'kick', kind: a, who: ki, dh, ptb: this.prevOK ? this.lastC : null, ...x }), keep = c => { this.prev = this.lastC = c; this.prevOK = true; };
