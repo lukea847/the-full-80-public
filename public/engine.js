@@ -72,7 +72,7 @@ class Match {
   // vs: two human coaches. Each phone puts its own side first; mir marks the phone that is flipped, so coin tosses agree.
   constructor(a, b, coach, vs) {
     this.vs = !!vs; this.mir = vs?.mir ? 1 : 0;
-    this.T = [a, b].map(t => { const mk = p => ({ ...p, b: p.r + (t.boost || 0) - (100 - (t.fit?.[p.n] ?? 100)) * .08, e: 100, min: 0, c: t.cap === p.n, kk: t.kicker === p.n }); return { ...t, xiii: t.xiii.map(mk), bench: (t.bench || []).map(mk), ic: 0, last: -9 }; }); this.notes = []; this.wx = 'fine'; this.hurtL = []; this.low = [0, 0]; this.maxDef = [0, 0]; this.ht = null; this.lastPts = 0; this.coach = !!coach; this.ctl = 'every'; this.hist = [[], []]; this.form = [gauss() * FORM, gauss() * FORM]; if (this.mir) this.form.reverse(); this.score = [0, 0]; this.clock = 0; this.half = 1; this.tries = [{}, {}]; this.gk = [{}, {}]; this.fgs = [[], []];
+    this.T = [a, b].map(t => { const mk = o => (p, i) => ({ ...p, no: i + o, b: p.r + (t.boost || 0) - (100 - (t.fit?.[p.n] ?? 100)) * .08, e: 100, min: 0, c: t.cap === p.n, kk: t.kicker === p.n }); return { ...t, xiii: t.xiii.map(mk(1)), bench: (t.bench || []).map(mk(14)), ic: 0, last: -9 }; }); this.notes = []; this.wx = 'fine'; this.hurtL = []; this.low = [0, 0]; this.maxDef = [0, 0]; this.ht = null; this.lastPts = 0; this.coach = !!coach; this.ctl = 'every'; this.hist = [[], []]; this.form = [gauss() * FORM, gauss() * FORM]; if (this.mir) this.form.reverse(); this.score = [0, 0]; this.clock = 0; this.half = 1; this.tries = [{}, {}]; this.gk = [{}, {}]; this.fgs = [[], []];
     this.st = [0, 1].map(() => ({ sets: 0, done: 0, m: 0, err: 0, lb: 0, bh: 0, t: 0, g: 0, ga: 0, pt: 0, terr: 0, tk: 0, mt: 0, of: 0, km: 0, pen: 0, cs: 0, fd: 0 }));
     this.asks = 0; this.y = 30; this.state = 'out'; this.poss = this.toss(); this.first = this.poss; this.upkeep();
   }
@@ -102,7 +102,7 @@ class Match {
     const txt = hia ? pick([`${n} has taken a head knock. He is up and walking off with the doctor for an HIA.`, `The doctor wants a look at ${n}. He leaves the field for a head injury assessment.`]) : say('hurt', { n, w: inj.w, T: T.name });
     let list = this.fitBench(hs, i); const sub = j => { const on = T.bench[j]; T.xiii[i] = on; T.bench[j] = p; p.out = hia ? 'HIA' : inj.w; on.r = level(on, i); this.notes.push(`${T.name}: ${surname(on.n)} on for ${n}`); if (hia) (this.hiaQ ||= []).push({ s: hs, i, p, on, cat: inj.cat, back: this.clock + 10 }); this.calc(); };
     if (this.hum(hs)) this.wait = () => { i = T.xiii.indexOf(p); if (i < 0) { p.out = 'Out'; return this.next(); } list = this.fitBench(hs, i); if (!list.length) return this.next(); this.wait = j => { sub(+j); return this.next(); }; return { type: 'choice', by: hs, rep: 1, slot: i, off: p.n, inj: x, q: `Replace ${n}`, sub: '', o: list.map(j => ({ k: String(j), n: T.bench[j].n, p: T.bench[j].p, r: Math.round(level(T.bench[j], i)), e: T.bench[j].e, oop: !fits(T.bench[j], i), rows: [] })) }; }; else sub(list[0]);
-    return { type: 'injury', side: this.poss, hs, who: i, x0: this.pos, y0: this.y, hia, txt };
+    return { type: 'injury', side: this.poss, hs, who: i, off: { n: p.n, no: p.no }, x0: this.pos, y0: this.y, hia, txt };
   }
   // ten minutes of game time later: category 2 comes back on, category 1 is finished for the night
   hiaBack() {
